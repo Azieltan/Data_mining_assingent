@@ -1,0 +1,11 @@
+Strategy,min_support,Itemsets,Apriori_Sec,FPGrowth_Sec,Speedup_x,Identical_Itemsets,All_Rules,Actionable_Rules,Trigger_In_Actionable,Max_Lift
+Strategy A (Fine/Quantile),0.03,33650,1.5738,5.8444,0.27,True,17810,774,0,1.99
+Strategy A (Fine/Quantile),0.04,19035,0.6404,2.9763,0.22,True,11115,369,0,1.99
+Strategy A (Fine/Quantile),0.05,11944,0.4316,1.885,0.23,True,7245,169,0,1.85
+Strategy A (Fine/Quantile),0.07,5585,0.3337,1.2371,0.27,True,3366,42,0,1.65
+Strategy A (Fine/Quantile),0.1,2165,0.1078,0.8018,0.13,True,1296,11,0,1.6
+Strategy B (Hierarchy/Domain),0.03,38824,1.2331,4.9405,0.25,True,22747,1143,63,2.2
+Strategy B (Hierarchy/Domain),0.04,23066,0.8422,3.1415,0.27,True,14959,523,14,2.09
+Strategy B (Hierarchy/Domain),0.05,14856,0.7444,3.579,0.21,True,10396,255,3,1.75
+Strategy B (Hierarchy/Domain),0.07,7110,0.377,1.9743,0.19,True,5594,55,0,1.65
+Strategy B (Hierarchy/Domain),0.1,3000,0.1697,1.2217,0.14,True,2631,11,0,1.37
