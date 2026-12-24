@@ -7,3 +7,7 @@
 - **`Week9_Individual_Assessment_Guide.md`** — Study guide and quick-reference notes for the Week 9 Individual Assessment.
 - **`figures/`** — High-resolution (300 DPI) visualizations generated from the pipeline.
 - **`outputs/`** — Cleaned dataset, raw data quality audit, Apriori vs. FP-Growth benchmark table, and exported actionable association rules.
+
+### Run the notebook locally
+- The instructor-provided raw CSV is not stored in this repository. Place `Autism_Support_Episodes.csv` in the repository folder or in `data/` before running the notebook.
+- Start Jupyter from the repository folder, then open `TTXL_GroupXX_Autism_ARM.ipynb`. Figures and output files are saved in the existing `figures/` and `outputs/` folders.
