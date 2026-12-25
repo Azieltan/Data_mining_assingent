@@ -1,7 +1,7 @@
 # Aziel's Python Study Note — CDS6314 Data Mining Assignment (Autism ARM)
 
 > 对应 Notebook：`TTXL_GroupXX_Autism_ARM.ipynb`  
-> 目标：吃透每一行 Python 代码的写法与原理，做到能够独立编写并应对 Week 9 Individual Assessment。
+> 目标：吃透每一行 Python 代码的**写法、原因、例子与避坑点**，做到能够独立编写并轻松应对 Week 9 Individual Assessment。
 
 ---
 
@@ -16,32 +16,35 @@
 
 ---
 
+## 全局核心概念：整份代码的数据变身路线 & `ohe_A` / `ohe_B`
+
+> **`raw_df`（无损原片不动） → `df`（复制出来动刀清洗） → `clean_df`（2,400 行干净表） → `ohe_A / ohe_B`（True/False 打勾表）**
+
+- **什么是 `ohe`（One-Hot Encoding）？**
+  - 可以理解为把原本的“填空题”（例如 `Setting = "Classroom"`）变成关联规则算法能看懂的 **`True / False` 打勾表**（例如 `Setting=Classroom: True`, `Setting=Home: False`）。
+- **`ohe_A` vs `ohe_B`（两种预处理策略对比）**：
+  - **`ohe_A`（81 列，对照组）**：触发器太细碎（保留 21 个最底层具体触发器）+ 机器机械等分（`qcut`）→ 在 3% 支持度下挖出 **0 条** trigger 规则。
+  - **`ohe_B`（67 列，主力版）**：触发器向上归类（合并成 9 个有临床意义的大类）+ 临床/领域门槛切分（`cut`）→ 3% 下解锁 **63 条** trigger 规则，2.5% 下共挖出 **1,744 条** actionable rules！
+
+---
+
 ## 模块 1：导入库、安全读入数据 & 数据体检（Cells 1, 3, 4）
 
-### 1. 常用库与 `mlxtend.frequent_patterns`（Cell 1）
+### 一、Cell 1：导入库、全局设置与路径常量
 
 ```python
-import time                      # 计时：对比 Apriori 与 FP-Growth 运行速度
-import warnings                  # 控制警告信息显示
-import numpy as np               # 数值运算 & 真正的缺失值 np.nan
-import pandas as pd              # 表格处理核心（DataFrame）
-import matplotlib.pyplot as plt  # 基础画图
-import seaborn as sns            # 统计图表（箱线图、热力图）
+import time                                   # Measure Apriori vs FP-Growth runtime
+import warnings
+import numpy as np                            # Numerical operations & NaN
+import pandas as pd                           # Data loading, cleaning, tables
+import matplotlib.pyplot as plt               # Plotting
+import seaborn as sns                         # Statistical charts (boxplots, heatmaps)
 from mlxtend.frequent_patterns import apriori, fpgrowth, association_rules
-```
 
-- **`mlxtend.frequent_patterns`**：专门做**关联规则挖掘（Association Rule Mining）**的第三方工具箱，省去手写算法。
-  - `apriori`、`fpgrowth`：找出频繁项集（frequent itemsets）。
-  - `association_rules`：根据频繁项集生成 `IF -> THEN` 规则并计算 `support`、`confidence`、`lift` 等指标。
-- **为什么选 FP-Growth 而不是 Apriori**：`mlxtend` 不会自动帮你挑最快的，是我们在 Cell 17 用 `time.perf_counter()` 亲自掐表对比，确认两者结果 **100% 一致**后，选择了更快的 **FP-Growth**（建 FP-Tree 只扫表 2 次，避免 Apriori 反复扫表与生成海量候选集）。
-- **核心概念提醒**：关联规则挖掘出来的是**关联性（Association）**，不是绝对因果（Causation）。
-
-### 2. 环境设置与路径常量（Cell 1）
-
-```python
 warnings.filterwarnings("ignore")             # Keep notebook output clean
 sns.set_theme(style="whitegrid")              # Clean chart background
 
+# File paths
 CSV_PATH = r"c:/Users/aziel/Downloads/Assigment_Materials/Assignment_Materials/Autism_Support_Episodes.csv"
 FIG_DIR  = r"c:/Users/aziel/Downloads/Project/Project/assignment/figures"
 OUT_DIR  = r"c:/Users/aziel/Downloads/Project/Project/assignment/outputs"
@@ -49,63 +52,103 @@ OUT_DIR  = r"c:/Users/aziel/Downloads/Project/Project/assignment/outputs"
 print("Libraries imported successfully!")
 ```
 
-- **`warnings.filterwarnings("ignore")`**：只隐藏粉红色版本警告（`Warning`），**不会隐藏真正的报错（`Error`）**；属于纯“美容代码”，删除对算法和结果 100% 无影响。
-- **`sns.set_theme(style="whitegrid")`**：全局设置一次“白底 + 淡灰网格线”，后续整份 Notebook 的图表都会自动套用。
-- **全大写变量名（`CSV_PATH` 等）**：Python 规范里表示顶部配置**常量（Constant）**，以后换路径只需改这一处。
-- **字符串前的 `r`（`r"..."`）**：Raw String（原始字符串），防止 Windows 路径中的反斜杠被误判为转义字符（如 `\n`、`\t`）。
-- **`print(...)`**：`import` 与赋值默认无输出，加一句打印当作运行成功的视觉确认信号。
+#### 逐行详解 + 问答与例子
 
-### 3. 为什么 CSV 要读两次：`df_default` vs `raw_df`（Cell 3）
+1. **常用库速记口诀**：
+   - `pd` 管表格，`np` 管数学和真正空值（`np.nan`），`plt` / `sns` 管画图，`time` 管掐表测速，`mlxtend` 管关联规则。
+
+2. **Q：`mlxtend.frequent_patterns` 是什么？它会自动帮我选最快的算法吗？**
+   - **是什么**：专门做**关联规则挖掘（Association Rule Mining）**的第三方扩展包，就像一台“专用计算器”，省去手写复杂算法的麻烦。
+   - **调用的 3 个核心工具**：
+     - `apriori`、`fpgrowth`：找出频繁项集（frequent itemsets）。
+     - `association_rules`：根据频繁项集生成 `IF -> THEN` 规则并计算 `support`、`confidence`、`lift` 等指标。
+   - **怎么选算法的**：`mlxtend` **不会**自动帮你挑最快的！而是我们在 Cell 17 自己用 `time.perf_counter()` 掐表对比 Apriori 和 FP-Growth；验证两者结果 **100% 数学一致**后，我们主动选择了更快的 **FP-Growth**（因为它建 FP-Tree 只扫表 2 次，不像 Apriori 需要反复扫表 + 生成海量候选集）。
+   - **加分考点**：关联规则挖出来的是**关联性（Association）**，不是绝对因果（Causation）。
+
+3. **Q：`warnings.filterwarnings("ignore")` 是干嘛的？删掉会报错吗？**
+   - **作用**：屏蔽 `pandas`、`seaborn`、`mlxtend` 版本更新时弹出的粉红色非致命警告（例如 `FutureWarning`、`DeprecationWarning`），让 Notebook 报告界面干净整洁。
+   - **关键区分**：它**只隐藏警告（Warning），绝不会隐藏真正的报错（Error）**！代码写错了依然会报错停下来。
+   - **能不能删**：纯“美容代码”，**完全可以删除**，对算法和运行结果 100% 没影响（自己练手时可以删，交作业想干净就留着）。
+
+4. **`sns.set_theme(style="whitegrid")`**
+   - **作用**：给整份 Notebook 设置一次全局画图主题——**白色背景 + 淡灰色网格线**（比光秃秃白底更容易对齐刻度看数值，适合学术报告）。
+   - **好处**：在开头写一次，后面所有 `plt` 和 `sns` 图表都会自动生效，不用每张图重复写。
+
+5. **Q：文件路径为什么全大写？字符串前面为什么要加 `r`（`r"..."`）？**
+   - **变量名全大写（`CSV_PATH`、`FIG_DIR`、`OUT_DIR`）**：Python 规范（PEP 8）里表示**常量（Constant）**，统一放顶部配置。以后换电脑或改文件夹路径，只需改 Cell 1 这一处，不用满篇翻找。
+   - **为什么加 `r`（Raw String 原始字符串）？举个踩坑例子**：
+     - 如果在 Windows 上直接写普通字符串 `"C:\Users\aziel\new_file\test.csv"`，Python 会把 `\n` 当成**换行符**、把 `\t` 当成**制表符（Tab）**，导致路径直接报错！
+     - 加上 `r"..."` 就是告诉 Python：“里面的字符原封不动当普通文本，不要做转义处理”。即使已经改用正斜杠 `/`，加 `r` 也是极好的防错习惯。
+   - **`FIG_DIR` 和 `OUT_DIR` 怎么用？例子**：
+     - 以后想把图存到硬盘时可以写：`plt.savefig(f"{FIG_DIR}/fig1.png")`
+     - 想把规则表导出成 CSV 时可以写：`rules_B.to_csv(f"{OUT_DIR}/rules.csv")`
+
+6. **`print("Libraries imported successfully!")`**
+   - `import` 和变量赋值正常跑完默认**没有任何屏幕输出**。加这句 `print` 当作“完成信号”，看到它打印出来就确认所有库（特别是 `mlxtend`）都装好且无报错。
+
+---
+
+### 二、Cell 3：加载原始数据（为什么 CSV 要读两次？）
 
 ```python
+# Default read: useful to quickly see pandas default dtypes & non-null counts
 df_default = pd.read_csv(CSV_PATH)
 print("Default read shape:", df_default.shape)
 df_default.info()
 
+# String read (keep_default_na=False): keeps hidden placeholders like '?', '-', 'unknown' visible!
 raw_df = pd.read_csv(CSV_PATH, dtype=str, keep_default_na=False)
 raw_df.head(5)
 ```
 
-- **`df.shape`**：返回 `(行数 Row, 列数 Column)`，如 `(2551, 25)`（属性，**没有括号**）。
-- **`df.info()`**：第一眼体检报告，迅速发现 3 个问题：
-  1. 有 5 条全空行（`2551 - 2546`）；
-  2. 除 `Recovery_Hours` 外，其余数字列都被脏字符污染成了 `object`/字符串；
-  3. `Staff_Notes` 只有 74 条非空（97%+ 为空，后续直接删除）。
-- **默认读取 `df_default` 的缺点**：只做了一半——偷偷把 `N/A`/`null` 转成 `NaN`，却把 `?`/`-`/`unknown` 留成普通文本，导致缺失值标准不统一。
-- **无损原片读取 `raw_df`**：
-  - `dtype=str`：强制所有 25 列都按纯文本读入。
-  - `keep_default_na=False`：关闭默认 `NaN` 转换，保留所有原始字符，方便后面用统一黑名单 `BAD_MISSING` 精准审计并清洗。
-- **`raw_df.head(5)`**：查看前 5 行；放在 Cell 最后一行不用 `print()`，Jupyter 会自动渲染成漂亮表格。
+#### 逐行详解 + 问答与例子
 
-### 4. 整份代码的数据变身路线 & `ohe_A` vs `ohe_B`
+1. **`df_default = pd.read_csv(CSV_PATH)`**
+   - 用 Pandas 把 CSV 读成二维表格（DataFrame），存进 `df_default`。
 
-> **`raw_df`（原片不动） → `df`（复制出来动刀清洗） → `clean_df`（2,400 行干净表） → `ohe_A / ohe_B`（True/False 打勾表）**
+2. **看表必备两个指令：`shape` & `info()`**
+   - **`df_default.shape`**：输出 `(2551, 25)` → 顺序永远是 **`(行数 Row, 列数 Column)`**。注意 `.shape` **没有括号**（它是属性，像直接看盒子的长宽，不是动作）。
+   - **`df_default.info()`**：第一眼结构体检报告（有括号），立刻帮你抓出 **3 个实锤问题**：
+     1. 存在 **5 条全空行**（总行数 `2551` - 大部分列非空数 `2546` = `5`）；
+     2. 除了 `Recovery_Hours`，像 `Age`、`Noise_dB`、`Sleep_Hours` 这些明明应该是数字的列，Dtype 居然全是 `object`（文本）——证明里面混入了 `"65.9dB"`、`"?"`、`"unknown"` 等脏字符！
+     3. `Staff_Notes` 只有 `74 non-null`（超过 97% 为空，后面可以直接删）。
 
-- **`ohe`（One-Hot 编码）**：把分类“填空题”转换成算法能看懂的 **`True / False` 打勾表**。
-- **`ohe_A`（81 列，对照组）**：触发器太细碎（21 个叶子节点）+ 机器等分（`qcut`）→ 3% 支持度下 **0 条** trigger 规则。
-- **`ohe_B`（67 列，主力版）**：触发器向上归类（9 个子类）+ 临床/领域门槛切分（`cut`）→ 3% 下 **63 条** trigger 规则，2.5% 下 **1,744 条** actionable rules。
+3. **Q：既然已经读了 `df_default`，为什么还要再读一次 `raw_df`？**
+   - **`df_default` 是“半吊子”**：默认读取时，Pandas 会偷偷把 `"N/A"`、`"NA"`、`"null"` 变成 `NaN`，却把 `"?"`、`"-"`、`"unknown"` 留着当正常文字——导致缺失值标准不统一，后面审计根本数不准！
+   - **`raw_df` 是“无损原片读取”**：
+     - **`dtype=str`**：强制所有 25 列全当纯文本读进来，不让 Pandas 擅自猜类型（避免把 `"01"` 变成 `1`，或混合类型报错）。
+     - **`keep_default_na=False`**：关掉默认 `NaN` 转换，文件里原本写啥就保留啥（空格子就是 `""`，`"N/A"` 就是 `"N/A"`，`"?"` 就是 `"?"`）。
+     - **最大好处**：整张表 100% 都是字符串，后面 Cell 4 才能放心统一调用 `.str.strip()` 和 `.str.lower()` 抓脏数据而绝不报错。
 
-### 5. 数据质量体检：全空行、重复行与隐藏占位符（Cell 4）
+4. **Q：为什么最后一行写 `raw_df.head(5)` 而不写 `print(raw_df.head(5))`？**
+   - `.head(5)` 查看前 5 行（不填数字默认也是 5；看后 5 行用 `.tail(5)`）。
+   - 在 Jupyter Notebook 里，Cell **最后一行**直接写 DataFrame 变量/表达式，Jupyter 会自动把它渲染成**带边框、有斑马纹的漂亮 HTML 表格**；如果套上 `print()`，反而会变成歪歪扭扭的纯文本！
+
+---
+
+### 三、Cell 4：数据质量三大体检（全空行、重复行、隐藏占位符）
 
 ```python
-# 1) 找出全空行并暂时过滤
+# 1) Check completely empty rows (all 25 cells are blank)
 empty_rows = (raw_df.apply(lambda col: col.str.strip() == "")).all(axis=1)
 print("Completely empty rows:", empty_rows.sum())
+
+# Remove empty rows just for auditing the remaining 2,546 records
 df_audit = raw_df[~empty_rows].copy()
 
-# 2) 查重与唯一值计数
+# 2) Check duplicate rows & duplicate Episode_IDs
 print("Exact duplicate rows:         ", df_audit.duplicated().sum())
 print("Duplicate Episode_ID (extra): ", df_audit["Episode_ID"].duplicated().sum())
 print("Raw unique Person_IDs:        ", df_audit["Person_ID"].nunique(), "(should be 160)")
 
-# 3) 逐列统计空白与文本占位符
+# 3) Check hidden missing placeholders in each column
 BAD_MISSING = ["", "n/a", "na", "null", "unknown", "?", "-", "none"]
 
 audit_list = []
 for col in df_audit.columns:
-    s = df_audit[col].str.strip()
-    n_blank = (s == "").sum()
-    n_text_na = s.str.lower().isin(BAD_MISSING[1:]).sum()
+    s = df_audit[col].str.strip()                      # Remove leading/trailing spaces
+    n_blank = (s == "").sum()                          # Truly empty cells
+    n_text_na = s.str.lower().isin(BAD_MISSING[1:]).sum()  # Text placeholders like '?', 'unknown'
     audit_list.append({
         "Column": col,
         "Raw_Unique": s.nunique(),
@@ -118,11 +161,68 @@ audit_table = pd.DataFrame(audit_list)
 audit_table
 ```
 
-- **`lambda col: col.str.strip() == ""`**：匿名小函数，去掉每列前后空格后判断是否为空字符串。
-- **`.apply(...)` + `.all(axis=1)`**：对每列执行判断后，按**行方向（`axis=1`）**检查是不是 25 列全空。
-- **`~empty_rows` & `.copy()`**：`~` 表示布尔取反（保留非空行）；`.copy()` 避免后续修改触发 `SettingWithCopyWarning`。
-- **查重与计数三件套**：
-  - `(条件).sum()`：利用 `True=1, False=0` 统计满足条件的行数。
-  - `df.duplicated().sum()`（整行完全重复）、`df["列"].duplicated().sum()`（某列重复，用来发现半重复 near-duplicate）、`df["列"].nunique()`（唯一值个数）。
-- **切片 `BAD_MISSING[1:]`**：跳过索引 0 的 `""`，避免与 `n_blank` 重复计数；配合 `.str.lower().isin(...)` 一次性抓出大小写混合的占位符。
-- **造汇总表万能套路**：`audit_list = []` → `for` 循环中 `audit_list.append({字典})` → 循环外 `pd.DataFrame(audit_list)`。
+#### 第 1 块逐行拆解：找全空行 & 布尔过滤
+
+1. **`empty_rows = (raw_df.apply(lambda col: col.str.strip() == "")).all(axis=1)`**（从里往外 3 步）：
+   - **Step 1：`lambda col: col.str.strip() == ""`**
+     - `lambda` 是匿名小函数（懒得写 `def` 时的简写），意思：“给我一列 `col`，先用 `.str.strip()` 砍掉前后空格，再判断是不是等于 `""`”，得到一列 `True/False`。
+   - **Step 2：`raw_df.apply(...)`**
+     - `.apply()` 默认按列循环，把上面的函数跑遍全部 25 列 → 得到一张 `2551 × 25` 的纯 `True/False` 表。
+   - **Step 3：`.all(axis=1)`**
+     - `.all()` = “是不是**全部**都为 `True`？”
+     - **`axis=1` = 横向按行看**（一行里 25 列全空才返回 `True`）；对比：**`axis=0` = 纵向按列看**。
+
+2. **`empty_rows.sum()`**
+   - Python 底层规则：**`True = 1, False = 0`**。所以对任何布尔序列直接 `.sum()`，就是**统计有多少个 `True`**（这里是 5 行）。
+
+3. **`df_audit = raw_df[~empty_rows].copy()`**
+   - **`~`（波浪号）**：逻辑**取反**（`True` 变 `False`，表示“我要保留**不是**全空的行”）。
+   - **`.copy()`**：复制出一张独立新表，防止后面修改 `df_audit` 时触发 Pandas 的 `SettingWithCopyWarning`。
+
+#### 第 2 块逐行拆解：查重 & 唯一值（抓出隐藏问题！）
+
+- **`df_audit.duplicated().sum()`**：检查整行 25 列**完全一模一样**的重复行有几条。
+- **`df_audit["Episode_ID"].duplicated().sum()`**：只查 `Episode_ID` 重复了几次。
+  - **关键发现**：如果 `Episode_ID` 重复数 > 整行完全重复数，说明存在**“同一个事件 ID 出现了两行，但各自填了一部分不同内容”的半重复记录（near-duplicate，比如 `E0121`）**！后面绝对不能粗暴 `drop_duplicates()`，必须合并互补信息。
+- **`df_audit["Person_ID"].nunique()`**：`n` = number of `unique`（去重后有几个不同值）。
+  - **关键发现**：题目说只有 160 人，这里查出来超过 160（205 个）——立刻暴露出格式不统一，比如 `" p067"` 和 `"P067"` 因为大小写和空格不同，被当成了两个人！
+
+#### 第 3 块逐行拆解：逐列扫描缺失占位符
+
+- **`BAD_MISSING = ["", "n/a", "na", "null", "unknown", "?", "-", "none"]`**：全小写缺失值黑名单。
+- **`for col in df_audit.columns:`**：遍历全部 25 个列名，每次取出当前列去空格存为短变量 `s = df_audit[col].str.strip()`。
+- **`n_blank = (s == "").sum()`**：统计真正空白单元格数量。
+- **Q：为什么算 `n_text_na` 时写的是 `BAD_MISSING[1:]` 而不是 `BAD_MISSING`？**
+  - `BAD_MISSING[1:]` 是 Python **列表切片**，从下标 `1`（`"n/a"`）取到末尾，**故意跳过下标 `0` 的 `""`**！如果不跳过，真正空白的格子就会在 `n_blank` 和 `n_text_na` 里被**重复计算两次**！
+  - 配合 `s.str.lower().isin(...)`：先把格子全变小写，这样 `"N/A"`、`"n/a"`、`"Unknown"`、`"NULL"` 一次全命中。
+- **为什么包一层 `int(n_blank)`？**
+  - Pandas `.sum()` 返回的是 `np.int64` 类型，转成普通 Python `int` 更干净（避免打印字典时出现丑丑的 `np.int64(12)`）。
+- **`audit_list.append({...})` → 循环外 `pd.DataFrame(audit_list)`**：
+  - 这是 Pandas **最标准的造汇总表套路**：循环里把每行结果打包成字典（`key` 变列名，`value` 变单元格值）塞进列表，循环结束后一次性转 DataFrame，比在循环里反复拼接 DataFrame 快得多也简洁得多。
+
+---
+
+### 模块 1 可直接抄用的 4 个万能代码模板
+
+```python
+# 模板 1：无损读入脏 CSV
+raw_df = pd.read_csv(CSV_PATH, dtype=str, keep_default_na=False)
+
+# 模板 2：统计满足某条件的行数（利用 True=1, False=0）
+count = (df["列名"].str.strip().str.lower() == "目标值").sum()
+
+# 模板 3：按条件过滤并复制新表（取反加 ~）
+sub_df = df[~条件].copy()
+
+# 模板 4：循环生成汇总表
+rows = []
+for col in df.columns:
+    rows.append({"Column": col, "Unique": df[col].nunique()})
+summary_df = pd.DataFrame(rows)
+```
+
+### 模块 1 自测小练习
+1. 统计 `df_audit` 中 `Setting` 这一列里，值为 `"Home"`（忽略大小写和前后空格）一共有多少行，用一行 Pandas 代码怎么写？
+   - 参考答案：`(df_audit["Setting"].str.strip().str.lower() == "home").sum()`
+2. 为什么算 `n_text_na` 时写 `BAD_MISSING[1:]` 而不是 `BAD_MISSING`？
+   - 参考答案：跳过索引 `0` 的 `""`，防止空白单元格在 `n_blank` 和 `n_text_na` 中被重复计算两次。
