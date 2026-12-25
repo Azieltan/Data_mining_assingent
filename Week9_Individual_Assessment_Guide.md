@@ -7,7 +7,7 @@
 ---
 
 ## 一、快速定位：Notebook 4 个阶段对应位置
-打开 `TTXL_GroupXX_Autism_ARM.ipynb` 后，用 `Ctrl+F` 可以秒找关键变量：
+打开 `TT4L_G10_Autism_ARM.ipynb` 后，用 `Ctrl+F` 可以秒找关键变量：
 - **Stage 1（探索）**：`raw_df`（2,551×25）、`audit_df`、`all_empty_mask`、`near_dup_ids`、`corr_r`（`Recovery_Minutes` vs `Recovery_Hours` = 1.0000）。
 - **Stage 2（清洗与双预处理）**：`clean_df`（2,400×28）、`PROFILE_COLS`、`ohe_A`（81 列，Fine/Quantile）、`ohe_B`（67 列，Hierarchy/Domain）。
 - **Stage 3（关联规则挖掘）**：`bench_df`（Apriori vs FP-Growth 基准表）、`filter_actionable()`、`rules_A_act`（1,160 条）、`rules_B_act`（1,744 条）、`rules_B_L1_act`。

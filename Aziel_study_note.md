@@ -1,6 +1,6 @@
 # Aziel's Python Study Note — CDS6314 Data Mining Assignment (Autism ARM)
 
-> 对应 Notebook：`TTXL_GroupXX_Autism_ARM.ipynb`  
+> 对应 Notebook：`TT4L_G10_Autism_ARM.ipynb`  
 > 目标：吃透每一行 Python 代码的**写法、原因、例子与避坑点**，做到能够独立编写并轻松应对 Week 9 Individual Assessment。
 
 ---
