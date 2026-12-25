@@ -161,44 +161,81 @@ audit_table = pd.DataFrame(audit_list)
 audit_table
 ```
 
-#### 第 1 块逐行拆解：找全空行 & 布尔过滤
+#### 第 1 块逐行拆解：找全空行 & 布尔过滤（3 行迷你表格推演）
+
+假设 `raw_df` 只有 3 行（目标是**只踢掉第 1 行全空行，保留第 2 行半空行**）：
+
+| 行号 | Episode_ID | Setting | Noise_dB |
+| :--- | :--- | :--- | :--- |
+| 0 | `"E001"` | `"Home"` | `"60"` |
+| 1 | `"   "`（全是空格） | `""` | `" "` |
+| 2 | `"E002"` | `""`（只缺这一格） | `"55"` |
 
 1. **`empty_rows = (raw_df.apply(lambda col: col.str.strip() == "")).all(axis=1)`**（从里往外 3 步）：
    - **Step 1：`lambda col: col.str.strip() == ""`**
      - `lambda` 是匿名小函数（懒得写 `def` 时的简写），意思：“给我一列 `col`，先用 `.str.strip()` 砍掉前后空格，再判断是不是等于 `""`”，得到一列 `True/False`。
    - **Step 2：`raw_df.apply(...)`**
-     - `.apply()` 默认按列循环，把上面的函数跑遍全部 25 列 → 得到一张 `2551 × 25` 的纯 `True/False` 表。
+     - `.apply()` 默认按列循环，跑遍全部 25 列 → 迷你表变成一张纯 `True/False` 表：
+       - 第 0 行：`False | False | False`
+       - 第 1 行：**`True | True | True`**
+       - 第 2 行：`False | True | False`
    - **Step 3：`.all(axis=1)`**
      - `.all()` = “是不是**全部**都为 `True`？”
-     - **`axis=1` = 横向按行看**（一行里 25 列全空才返回 `True`）；对比：**`axis=0` = 纵向按列看**。
+     - **`axis=1` = 横向按行看**（一行里全部列都空才返回 `True`，所以只有第 1 行是 `True`，第 2 行半空被放过）；对比：**`axis=0` = 纵向按列看**。
 
-2. **`empty_rows.sum()`**
-   - Python 底层规则：**`True = 1, False = 0`**。所以对任何布尔序列直接 `.sum()`，就是**统计有多少个 `True`**（这里是 5 行）。
+2. **Q：`empty_rows.sum()` 的 `.sum()` 是从哪里来的？为什么 `True/False` 能相加？**
+   - **`.sum()` 从哪里来**：它是 Pandas **Series 对象生下来就自带的内置技能（方法 Method）**，不是我们自己写的！只要是 Pandas Series，就自带 `.sum()`、`.mean()`、`.max()`、`.nunique()` 等统计技能。
+   - **记住 Python 的“点号规律”**：看到 **`A.B()`**，意思永远是 **“让 A 使用它自带的技能 B”**：
+     - `raw_df.head(5)` → 表格自带的看前 5 行技能
+     - `s.str.strip()` → 文字自带的去空格技能
+     - `audit_list.append(...)` → 列表自带的往末尾塞东西技能
+     - `empty_rows.sum()` → Pandas 这一列数据自带的求和技能
+   - **为什么 `True/False` 能加**：Python 底层 **`True = 1, False = 0`**。例如 `[False, True, False]` 相加 `0 + 1 + 0 = 1`，正好等于“有几个 `True`”（真实数据里是 5 行）！
 
-3. **`df_audit = raw_df[~empty_rows].copy()`**
-   - **`~`（波浪号）**：逻辑**取反**（`True` 变 `False`，表示“我要保留**不是**全空的行”）。
-   - **`.copy()`**：复制出一张独立新表，防止后面修改 `df_audit` 时触发 Pandas 的 `SettingWithCopyWarning`。
+3. **Q：`df_audit = raw_df[~empty_rows].copy()` 里的 `~` 是什么？为什么不写英文 `not`？**
+   - **`~`（波浪号）**：键盘左上角 `Esc` 下方（`Shift + \``），意思就是 **“全部反过来 / 不是”**（`True` 变 `False`，`False` 变 `True`）。
+   - **为什么不用 `not empty_rows`？** Python 的英文 `not` 一次只能翻 **1 个**开关；`empty_rows` 有 **2,551 个**开关，写 `not` 会直接报错！
+   - **Pandas 批量布尔运算三剑客**（后面写筛选必用）：
+     - **`~`** = 批量“不是”（代替 `not`）
+     - **`&`** = 批量“并且”（代替 `and`）
+     - **`|`** = 批量“或者”（代替 `or`）
+   - **布尔筛选 `raw_df[...]` 的规则**：对应 `True` 的行**留下 ✅**，对应 `False` 的行**踢掉 ❌**。
+     - **反面例子**：如果忘写 `~` 直接写 `raw_df[empty_rows]`，挑出来的反而全是那 5 条空白垃圾行！
+
+4. **Q：为什么末尾一定要加 `.copy()`？（借原书 vs 复印件比喻）**
+   - 把 `raw_df` 想象成图书馆里的**绝版原书**：
+     - **不写 `.copy()`**：相当于只夹了书签（View），没真正复印。后面拿红笔改 `df_audit` 时，可能会误伤原书，Pandas 会立刻报警弹出 `SettingWithCopyWarning`！
+     - **写了 `.copy()`**：相当于用复印机老老实实**独立复印了一份带回家**。随便怎么改 `df_audit`，原片 `raw_df` 都 100% 安全，也不会报警告！
+   - **一句话翻译整行**：`df_audit = raw_df[~empty_rows].copy()` = “从 `raw_df` 里挑出【不是全空行】的记录，独立复印一份，存进 `df_audit`。”
 
 #### 第 2 块逐行拆解：查重 & 唯一值（抓出隐藏问题！）
 
-- **`df_audit.duplicated().sum()`**：检查整行 25 列**完全一模一样**的重复行有几条。
-- **`df_audit["Episode_ID"].duplicated().sum()`**：只查 `Episode_ID` 重复了几次。
-  - **关键发现**：如果 `Episode_ID` 重复数 > 整行完全重复数，说明存在**“同一个事件 ID 出现了两行，但各自填了一部分不同内容”的半重复记录（near-duplicate，比如 `E0121`）**！后面绝对不能粗暴 `drop_duplicates()`，必须合并互补信息。
-- **`df_audit["Person_ID"].nunique()`**：`n` = number of `unique`（去重后有几个不同值）。
-  - **关键发现**：题目说只有 160 人，这里查出来超过 160（205 个）——立刻暴露出格式不统一，比如 `" p067"` 和 `"P067"` 因为大小写和空格不同，被当成了两个人！
+- **`df_audit.duplicated().sum()`**：检查整行 25 列**一字不差完全重复**的行有几条（74 条）。
+- **`df_audit["Episode_ID"].duplicated().sum()`**：
+  - `df_audit["列名"]` 表示**从整张表里单独抽出这一列**。
+  - 只查 `Episode_ID` 重复了几次（146 条）。
+  - **关键发现（`146 > 74`）**：多出来的 72 条说明存在**“同一个事件 ID 出现了两行，但各自填了不同格子（互补的半重复 / near-duplicate，比如 `E0121`）”**！后面绝对不能粗暴 `drop_duplicates()`，必须合并互补信息。
+- **`df_audit["Person_ID"].nunique()`**：`n` = number of `unique`（去重后数一数有几个不同值）。
+  - **具体例子**：如果一列里有 `["P001", "P001", "P002", "p001"]`，`.nunique()` 会返回 **`3`**（大写 `"P001"` 和小写 `"p001"` 被当成两个人！）。
+  - 题目明明只有 160 人，这里查出 205 个，立刻暴露出 `" p067"` 与 `"P067"` 大小写/空格不统一！
 
 #### 第 3 块逐行拆解：逐列扫描缺失占位符
 
-- **`BAD_MISSING = ["", "n/a", "na", "null", "unknown", "?", "-", "none"]`**：全小写缺失值黑名单。
-- **`for col in df_audit.columns:`**：遍历全部 25 个列名，每次取出当前列去空格存为短变量 `s = df_audit[col].str.strip()`。
-- **`n_blank = (s == "").sum()`**：统计真正空白单元格数量。
-- **Q：为什么算 `n_text_na` 时写的是 `BAD_MISSING[1:]` 而不是 `BAD_MISSING`？**
-  - `BAD_MISSING[1:]` 是 Python **列表切片**，从下标 `1`（`"n/a"`）取到末尾，**故意跳过下标 `0` 的 `""`**！如果不跳过，真正空白的格子就会在 `n_blank` 和 `n_text_na` 里被**重复计算两次**！
-  - 配合 `s.str.lower().isin(...)`：先把格子全变小写，这样 `"N/A"`、`"n/a"`、`"Unknown"`、`"NULL"` 一次全命中。
-- **为什么包一层 `int(n_blank)`？**
-  - Pandas `.sum()` 返回的是 `np.int64` 类型，转成普通 Python `int` 更干净（避免打印字典时出现丑丑的 `np.int64(12)`）。
-- **`audit_list.append({...})` → 循环外 `pd.DataFrame(audit_list)`**：
-  - 这是 Pandas **最标准的造汇总表套路**：循环里把每行结果打包成字典（`key` 变列名，`value` 变单元格值）塞进列表，循环结束后一次性转 DataFrame，比在循环里反复拼接 DataFrame 快得多也简洁得多。
+- **`BAD_MISSING = ["", "n/a", "na", "null", "unknown", "?", "-", "none"]`**：全小写黑名单列表；Python 列表**从下标 `0` 开始编号**（`0` 是 `""`，`1` 是 `"n/a"` …… `7` 是 `"none"`）。
+- **`audit_list = []`**：先准备一个**空篮子**，每查完一列往里放一张体检卡片。
+- **`for col in df_audit.columns:`**：遍历全部 25 个列名，把下面缩进的代码一共跑 25 遍（第 1 遍 `col="Episode_ID"`，第 2 遍 `col="Date"`……）。
+- **拿一个脏格子 `" N/A "` 演练 3 行计算**：
+  1. `s = df_audit[col].str.strip()`：`" N/A "` 擦掉前后空格 → `"N/A"`；`"   "` → `""`。
+  2. `n_blank = (s == "").sum()`：数出真正空白单元格 `""` 的个数。
+  3. `n_text_na = s.str.lower().isin(BAD_MISSING[1:]).sum()`：
+     - `.str.lower()`：`"N/A"` → `"n/a"`（这样 `"N/A"`、`"n/a"`、`"Unknown"`、`"NULL"` 一次全命中）。
+     - **Q：为什么写 `BAD_MISSING[1:]` 而不是 `BAD_MISSING`？** 列表切片 `[1:]` 从索引 `1` 取到末尾，**故意跳过索引 `0` 的 `""`**，因为 `""` 上一行 `n_blank` 已经数过了，不跳过就会被重复算两次！
+     - `.isin(...)`：判断每个格子**在不在**黑名单里 → `True/False` → `.sum()` 计数。
+- **`audit_list.append({ ... })`**：
+  - 花括号 `{ "键": 值 }` 是 Python **字典（`dict`）**，像一张体检卡片：左边的 `"Column"`、`"Blank"` 将来变成新表列名，右边是数值。
+  - `int(n_blank)`：把 Pandas 的 `np.int64` 转成普通 Python `int`，更清爽。
+- **循环外（顶格写、不缩进）`audit_table = pd.DataFrame(audit_list)` + `audit_table`**：
+  - 25 轮循环全部跑完后，把篮子里的 25 张字典卡片一次性拼成 25 行 × 5 列的漂亮表格（比在循环里反复拼接 DataFrame 快得多也简洁得多），最后一行直接写变量名让 Jupyter 渲染成 HTML 表格。
 
 ---
 
