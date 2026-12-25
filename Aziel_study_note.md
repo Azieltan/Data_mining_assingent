@@ -8,7 +8,7 @@
 ## 学习进度总览
 
 - [x] **模块 1**：导入库、安全读入数据 & 数据体检（Cells 1, 3, 4）
-- [ ] **模块 1 尾声**：常量列 & 半重复抽查（Cell 5）
+- [x] **模块 1 尾声**：常量列、极稀疏列 & 半重复抽查（Cell 5）
 - [ ] **模块 2**：数据清洗、合并重复行 & 缺失值填补（Cells 8–11）
 - [ ] **模块 3**：特征离散化（`qcut` vs `cut`）与 One-Hot 交易矩阵（Cell 14）
 - [ ] **模块 4**：关联规则挖掘（Apriori / FP-Growth）与过滤（Cells 16–19）
@@ -174,6 +174,7 @@ audit_table
 1. **`empty_rows = (raw_df.apply(lambda col: col.str.strip() == "")).all(axis=1)`**（从里往外 3 步）：
    - **Step 1：`lambda col: col.str.strip() == ""`**
      - `lambda` 是匿名小函数（懒得写 `def` 时的简写），意思：“给我一列 `col`，先用 `.str.strip()` 砍掉前后空格，再判断是不是等于 `""`”，得到一列 `True/False`。
+     - **苹果箱比喻（为什么必须写 `.str`？）**：`col` 是一整箱苹果（一整列 2,551 个文字），不能直接拿刀削纸箱（`col.strip()` 会报错）；加上 **`.str`** = 打开箱子，指代里面的每一个苹果；**`.strip()`** = 给每个苹果削皮（**只砍头尾多余空格，不动单词中间空格**，如 `"  Shopping mall  "` → `"Shopping mall"`）。
    - **Step 2：`raw_df.apply(...)`**
      - `.apply()` 默认按列循环，跑遍全部 25 列 → 迷你表变成一张纯 `True/False` 表：
        - 第 0 行：`False | False | False`
@@ -215,6 +216,11 @@ audit_table
   - `df_audit["列名"]` 表示**从整张表里单独抽出这一列**。
   - 只查 `Episode_ID` 重复了几次（146 条）。
   - **关键发现（`146 > 74`）**：多出来的 72 条说明存在**“同一个事件 ID 出现了两行，但各自填了不同格子（互补的半重复 / near-duplicate，比如 `E0121`）”**！后面绝对不能粗暴 `drop_duplicates()`，必须合并互补信息。
+  - **Q：只按 `Episode_ID` 用 `groupby("Episode_ID").first()` 互补合并，不怕数据错乱吗？**
+    - **不会错乱**，有 3 重保障：
+      1. **先抽查验证**：确认同一个 `Episode_ID`（如 `E0121`）确实是**同一件事被重复录了两次**（同人同日同事件，只是各自漏填不同格子），而不是不同事件“撞号”。
+      2. **先洗成 `NaN` 再合并**：`.first()` 会**自动跳过 `NaN`**，逐列取第一个非空值——正好把两行“缺啥补啥”拼回一条完整记录。
+      3. **按 `Person_ID` 众数兜底**：Cell 11 紧接着还会对人物固有属性（`Age`、`Gender`、`Support_Level` 等）按 `Person_ID` 取出现最多的值（mode）统一覆盖，保证同一人的资料绝不前后打架。
 - **`df_audit["Person_ID"].nunique()`**：`n` = number of `unique`（去重后数一数有几个不同值）。
   - **具体例子**：如果一列里有 `["P001", "P001", "P002", "p001"]`，`.nunique()` 会返回 **`3`**（大写 `"P001"` 和小写 `"p001"` 被当成两个人！）。
   - 题目明明只有 160 人，这里查出 205 个，立刻暴露出 `" p067"` 与 `"P067"` 大小写/空格不统一！
@@ -236,6 +242,44 @@ audit_table
   - `int(n_blank)`：把 Pandas 的 `np.int64` 转成普通 Python `int`，更清爽。
 - **循环外（顶格写、不缩进）`audit_table = pd.DataFrame(audit_list)` + `audit_table`**：
   - 25 轮循环全部跑完后，把篮子里的 25 张字典卡片一次性拼成 25 行 × 5 列的漂亮表格（比在循环里反复拼接 DataFrame 快得多也简洁得多），最后一行直接写变量名让 Jupyter 渲染成 HTML 表格。
+
+---
+
+### 四、Cell 5：常量列、极稀疏列与半重复抽查
+
+```python
+# Constant column: Centre has only 1 value ('Centre A') -> zero variance, useless for ARM
+print("Centre values:", df_audit["Centre"].value_counts().to_dict())
+
+# Ultra-sparse free text: Staff_Notes is >97% empty
+non_empty_notes = (df_audit["Staff_Notes"].str.strip() != "").sum()
+print(f"Staff_Notes filled: {non_empty_notes} / {len(df_audit)} ({100*non_empty_notes/len(df_audit):.2f}%)")
+
+# Near-duplicate example: E0121 has 2 rows where each row fills in what the other is missing!
+print("\nExample of near-duplicate Episode_ID (E0121):")
+df_audit[df_audit["Episode_ID"] == "E0121"][
+    ["Episode_ID", "Co_occurring", "Setting", "Noise_dB", "Crowd_Level", "Outcome", "Caregiver_Rating"]
+]
+```
+
+#### 逐行详解 + 问答与例子
+
+1. **`print("Centre values:", df_audit["Centre"].value_counts().to_dict())`**
+   - **`df_audit["Centre"]`**：抽出 `Centre` 整列。
+   - **`.value_counts()`**：统计这一列里**每种值各出现了几次**。
+   - **`.to_dict()`**：把竖着的统计结果转成一行紧凑字典方便打印 → 输出 `Centre values: {'Centre A': 2546}`。
+   - **Data Mining 意义（取证）**：证明全部 2,546 行里**100% 只有 `'Centre A'`**（常量列 / 零方差 Zero Variance），没有任何区分度，留着只会生成废话规则并拖慢算法，因此后面（Cell 11）直接删掉。
+
+2. **`non_empty_notes = (df_audit["Staff_Notes"].str.strip() != "").sum()`**
+   - `!=` 是**“不等于”**。抽出 `Staff_Notes` → 去头尾空格 → 如果**不是空的 `""`**（即有写字）就返回 `True`（算 1）→ `.sum()` 加起来，得到填了备注的总行数（`74`）。
+
+3. **`print(f"Staff_Notes filled: {non_empty_notes} / {len(df_audit)} ({100*non_empty_notes/len(df_audit):.2f}%)")`**
+   - **`f"..."`（f-string，格式化字符串）**：只要引号前加了 `f`，Python 就会把 `{ }` 里面的**任何变量或算式**自动算出真实结果填进去（如 `{non_empty_notes}` → `74`，`{len(df_audit)}` → `2546`）。
+   - **`:.2f`**：**保留小数点后 2 位**（`.2` = 两位小数，`f` = float 小数），把 `2.90652...` 四舍五入成 **`2.91`**。
+   - **最终输出**：`Staff_Notes filled: 74 / 2546 (2.91%)` —— 超过 97% 都是空的，后面直接删掉！
+
+4. **`df_audit[df_audit["Episode_ID"] == "E0121"][[...]]`**
+   - **条件筛选万能公式**：`表格[筛选条件][要看的列名列表]`。专门把 `E0121` 的两行抽出来肉眼验证，证实它们确实是同一事件的互补半重复记录。
 
 ---
 
