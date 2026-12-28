@@ -9,10 +9,10 @@
 
 - [x] **模块 1**：导入库、安全读入数据 & 数据体检（Cells 1, 3, 4）
 - [x] **模块 1 尾声**：常量列、极稀疏列 & 半重复抽查（Cell 5）
-- [ ] **模块 2**：数据清洗、合并重复行 & 缺失值填补（Cells 8–11）
+- [x] **模块 2**：数据清洗、合并重复行 & 缺失值填补（Cells 8–11）
 - [ ] **模块 3**：特征离散化（`qcut` vs `cut`）与 One-Hot 交易矩阵（Cell 14）
 - [ ] **模块 4**：关联规则挖掘（Apriori / FP-Growth）与过滤（Cells 16–19）
-- [ ] **模块 5**：可视化画图（Cells 6, 12, 21, 22）
+- [ ] **模块 5**：可视化画图（Cell 6 ✅；剩余 Cells 12, 21, 22）
 
 ---
 
@@ -307,3 +307,196 @@ summary_df = pd.DataFrame(rows)
    - 参考答案：`(df_audit["Setting"].str.strip().str.lower() == "home").sum()`
 2. 为什么算 `n_text_na` 时写 `BAD_MISSING[1:]` 而不是 `BAD_MISSING`？
    - 参考答案：跳过索引 `0` 的 `""`，防止空白单元格在 `n_blank` 和 `n_text_na` 中被重复计算两次。
+
+---
+
+## 模块 5 提前解锁：Cell 6 — 第一张 Matplotlib 堆叠横向条形图（Figure 1）
+
+```python
+plot_df = audit_table[(audit_table["Column"] != "Staff_Notes") & (audit_table["Total_Missing"] > 0)]
+plot_df = plot_df.sort_values("Total_Missing")
+
+plt.figure(figsize=(9, 5.5))
+plt.barh(plot_df["Column"], plot_df["Blank"], label="Blank Cells", color="#4C72B0")
+plt.barh(plot_df["Column"], plot_df["Text_Placeholder"], left=plot_df["Blank"],
+         label="Text Placeholders (N/A, ?, -, unknown, null)", color="#DD8452")
+plt.xlabel("Number of Affected Records (out of 2,546)")
+plt.title("Figure 1: Raw Missing Cells & Text Placeholders by Attribute")
+plt.legend(loc="lower right")
+plt.tight_layout()
+plt.show()
+```
+
+### 逐行详解 + 避坑点
+1. **筛数据（两个条件用 `&` 连起来）**：
+   - `audit_table["Column"] != "Staff_Notes"`：剔除 `Staff_Notes`（它缺 2,472 条，放进同一张图会把其他列压成头发丝看不清）。
+   - `audit_table["Total_Missing"] > 0`：只画有缺失值的列。
+   - **必记坑**：用 `&` 连接两个条件时，**每个条件外面必须套小括号 `(...) & (...)`**，否则报错！
+2. **`.sort_values("Total_Missing")`**：按从小到大排序。因为 Matplotlib 画横向条形图（`barh`）是**从底往上画**的，最小放最底、最大放最顶，视觉上最长的柱子排在最上面像阶梯一样整齐！
+3. **`plt.figure(figsize=(9, 5.5))`**：铺画布，顺序永远是 **`(宽, 高)`**（单位英寸）。
+4. **`plt.barh(...)`（横向堆叠条形图）**：
+   - `bar` 加 `h` = **h**orizontal（横着躺的柱子，长列名不重叠）。
+   - 第 1 层蓝色柱子：从 `0` 开始，长度 = `Blank`。
+   - **灵魂参数 `left=plot_df["Blank"]`**：告诉第 2 层橙色柱子**不要从 `0` 开始（不然会盖住蓝柱）**，而是紧贴蓝色柱子右边缘接力往右画 → 蓝 + 橙总长正好等于 `Total_Missing`！
+5. **收尾 5 件套（画任何图都能抄）**：
+   - `plt.xlabel(...)`（X 轴文字）、`plt.title(...)`（大标题）、`plt.legend(loc="lower right")`（右下角空位放图例）、`plt.tight_layout()`（自动防裁剪边距）、`plt.show()`（正式显示）。
+
+---
+
+## 模块 2：数据清洗、合并重复行 & 缺失值填补（Cells 8–11）
+
+### 一、Cell 8：删全空行、替换真正 `np.nan` & 统一 ID 大写
+
+```python
+df = raw_df[~empty_rows].copy()
+
+for col in df.columns:
+    df[col] = df[col].str.strip()                     # Remove extra spaces
+    is_missing = df[col].str.lower().isin(BAD_MISSING)
+    df.loc[is_missing, col] = np.nan                  # Turn placeholders into NaN
+
+df["Episode_ID"] = df["Episode_ID"].str.upper()
+df["Person_ID"]  = df["Person_ID"].str.upper()
+
+print("Unique Person_IDs after cleaning:", df["Person_ID"].nunique())
+```
+
+#### 逐行详解 + 问答
+1. **`df = raw_df[~empty_rows].copy()`**：从无损原片 `raw_df` 剔除 5 条全空行，独立复印一份工作副本 `df`（`raw_df` 永远不动）。
+2. **`df[col] = df[col].str.strip()`**：去空格并**覆盖存回原列**（真正修改表格）。
+3. **`is_missing = df[col].str.lower().isin(BAD_MISSING)`**：
+   - 对比 Cell 4：这里用**完整的 `BAD_MISSING`**（包含 `""`），因为正式清洗时空白和 `"?"`/`"N/A"`/`"unknown"` 统统都要变成 `np.nan`！
+4. **`df.loc[is_missing, col] = np.nan`**（核心定点修改语法！）：
+   - `df.loc[挑哪些行, 挑哪一列] = 新值`（`loc` = location，逗号左边是行，右边是列）。
+   - **为什么必须转成 `np.nan`？** Pandas 后面的 `.fillna()`、`.groupby().first()`、`.median()`、`.isna()` **全部只认 `np.nan` 才是真正的空值**！
+5. **`.str.upper()`**：全变大写（`" p067 "` → `"p067"` → `"P067"`），`Person_ID.nunique()` 立刻从 `205` 变回 **`160`**！
+6. **Q：为什么这里只 check `Person_ID`，没有 check `Episode_ID`？**
+   - 这里是在“对症验收” Cell 4 爆出的 `Person_ID` 205→160 异常；`Episode_ID` 此时还有重复/半重复行，正式合并与验收（`len(clean_df) == 2400`）放在了 Cell 11。自己写时完全可以顺手加一句 `print(df["Episode_ID"].nunique())` 提前验证（会输出 `2400`）。
+
+---
+
+### 二、Cell 9：统一分类文字（字典映射 + 多值清洗 + 层级清洗）
+
+#### 积木 1：`def map_clean(series, mapping):`（字典翻译机，搞定 11 个普通分类列）
+```python
+def map_clean(series, mapping):
+    return series.str.lower().str.replace(r"\s+", " ", regex=True).replace(mapping)
+```
+- 拿 `"Play   Ground"` 演练 3 步：
+  1. `.str.lower()` → `"play   ground"`
+  2. `.str.replace(r"\s+", " ", regex=True)` → `\s+` 代表“1 个或多个连续空格”，压缩成 1 个空格 → `"play ground"`
+  3. `.replace(mapping)` → 按字典 `{脏写法: 标准写法}` 替换 → **`"Playground"`**。
+- `yes_no_map` 先存成变量，供 `Routine_Change` 和 `Transition` 两列复用，不用抄两遍。
+
+#### 积木 2：`def clean_sensory(val):`（多值清洗机器）
+```python
+def clean_sensory(val):
+    if pd.isna(val):
+        return np.nan
+    items = val.replace(",", ";").split(";")
+    items = sorted(set(x.strip().capitalize() for x in items if x.strip()))
+    return ";".join(items)
+
+df["Sensory_Sensitivity"] = df["Sensory_Sensitivity"].apply(clean_sensory)
+```
+
+##### 关键问答与水果例子演练
+- **Q：`clean_sensory` 是一个功能吗？**
+  - **对！** 用 `def` 自己造的定制功能（函数 Function）。写 `def ...` 只是**造好机器放桌上还没开机**；写 `.apply(clean_sensory)` 才是**按下开机键**！
+- **Q：为什么 `.apply(clean_sensory)` 里面不写括号 `clean_sensory()`？**
+  - 加 `()` 是“现在立刻运行”（没传 `val` 会报错）；**不加 `()`** 是把整台机器交给 `.apply()` 这条传送带，让它自己把 2,546 个格子一个个喂进去洗，最后用 `=` 盖回原列！
+- **Q：`.replace(",", ";")` 是把谁换成谁？**
+  - 永远记死 **`.replace(旧的, 新的)`**！这里是把**逗号 `,` 变成 分号 `;`**，因为 `.split(";")` 剪刀一次只认 1 种符号，先统一成分号才能一刀全剪开。
+- **水果例子完整慢动作回放**：假设原始格子是 **`"apple, papaya, apple  ,"`**（注意末尾多了一个逗号）
+  1. 第 2–3 行：`if pd.isna(val): return np.nan` → 不是空值，继续（若是 `NaN` 直接吐回 `np.nan` 结束，防 `.replace()` 报错）。
+  2. 第 4 行：`val.replace(",", ";").split(";")` → 剪成列表 **`items = ["apple", " papaya", " apple  ", ""]`**（末尾逗号剪出了第 4 项 `""`）。
+  3. 第 5 行（拆开 4 步）：
+     - `for x in items if x.strip()`：空串 `""` 在 Python 里等于 `False` 自动扔掉 ❌，有字的 3 项等于 `True` 留下 ✅。
+     - `x.strip().capitalize()`：去空格 + 首字母大写、其余小写 → `["Apple", "Papaya", "Apple"]`。
+     - `set(...)`：集合**去重**（两个 `"Apple"` 合二为一）→ `{"Apple", "Papaya"}`。
+     - `sorted(...)`：按 **A–Z 排队** → `["Apple", "Papaya"]`。
+  4. 第 6 行：`return ";".join(items)` → 用 `;` 粘回一条文字 **`"Apple;Papaya"`** 交货！
+
+- **Q：`.join()` 是什么？怎么记？**
+  - 英文 `join` = 拼接。万能公式：**`"胶水".join(列表)`**（胶水写在最前面！）：
+    - `";".join(["Apple", "Papaya", "Banana"])` → `"Apple;Papaya;Banana"`
+    - `",".join(["Apple", "Papaya", "Banana"])` → `"Apple,Papaya,Banana"`
+    - `" ".join(["Apple", "Papaya", "Banana"])` → `"Apple Papaya Banana"`
+    - `" + ".join(["Apple", "Papaya", "Banana"])` → `"Apple + Papaya + Banana"`
+    - `"".join(["Apple", "Papaya"])` → `"ApplePapaya"`
+  - **双胞胎反义词**：`.split(";")` 是**剪刀**（文字 → 列表）；`";".join(...)` 是**胶水**（列表 → 文字）！
+
+#### 积木 3：`def clean_trigger(val):`（层级路径清洗）
+```python
+def clean_trigger(val):
+    if pd.isna(val):
+        return np.nan
+    parts = val.replace("\\", "/").split("/")
+    parts = [p.strip().capitalize() for p in parts]
+    return "/".join(parts)
+
+df["Trigger"] = df["Trigger"].apply(clean_trigger)
+```
+- **与 `clean_sensory` 仅有的 2 处区别**：
+  1. **`"\\"` 写两个反斜杠**：因为单个 `\` 在普通字符串里是转义符，写两遍 `"\\"` 才代表 1 个真正的反斜杠 `\`（把 `\` 换成 `/`）。
+  2. **绝对不用 `set()` 和 `sorted()`**：因为 `Sensory/Auditory/Loud noise` 有严格上下级顺序（大类/子类/具体），排序就全乱套了！
+
+---
+
+### 三、Cell 10：把脏文本洗成纯数字 & 清除不可能值
+
+```python
+def to_clean_number(series):
+    s = series.astype(str).str.split("/").str[0]       # '5/5' -> '5'
+    s = s.str.replace(",", ".", regex=False)           # '52,5' -> '52.5'
+    num = s.str.extract(r"(-?\d+\.?\d*)")[0]           # Extract first number (handles dB/yrs/hrs/mins)
+    return pd.to_numeric(num, errors="coerce")
+
+num_cols = ["Age", "Noise_dB", "Sleep_Hours", "Hours_Since_Meal",
+            "Recovery_Minutes", "Recovery_Hours", "Caregiver_Rating"]
+for col in num_cols:
+    df[col] = to_clean_number(df[col])
+
+df.loc[(df["Age"] < 4) | (df["Age"] > 34), "Age"] = np.nan
+# ... 其余 5 列同理 ...
+
+print("Correlation (Recovery_Minutes vs Recovery_Hours):",
+      round(df["Recovery_Minutes"].corr(df["Recovery_Hours"]), 4))
+```
+
+#### 逐行核心知识点
+1. **`.astype(str).str.split("/").str[0]`**：先转文字防报错 → 按 `/` 剪开 → 取第 0 段（`"5/5"` → `"5"`）。
+2. **`.str.replace(",", ".", regex=False)`**：欧洲小数逗号换小数点（`"52,5"` → `"52.5"`）；`regex=False` 按普通字符处理更安全。
+3. **`s.str.extract(r"(-?\d+\.?\d*)")[0]`**（抠数字正则 4 块乐高）：
+   - `-?`：0 或 1 个负号（保留负号为了后面抓非法负数 `-5`）；
+   - `\d+`：至少 1 位数字；
+   - `\.?`：0 或 1 个小数点；
+   - `\d*`：小数点后 0 位或多位数字。
+   - 效果：`"65.9dB"` → `"65.9"`、`"4 stars"` → `"4"`；末尾 `[0]` 从单列表格抽出普通一列。
+4. **`pd.to_numeric(num, errors="coerce")`**：把文字数字正式转成可运算的真数字；`errors="coerce"` 遇到转不了的垃圾不崩溃，直接变 `NaN`。
+5. **`df.loc[(太小) | (太大), "列名"] = np.nan`**：`|` 是批量“或者（OR）”，把超出合理常识范围的哨兵值（如 `999` 岁、`-1` 分钟）标成 `NaN`。
+6. **`round(df["Recovery_Minutes"].corr(df["Recovery_Hours"]), 4)`**：相关系数 = **`1.0`**，数学实锤两列 100% 重复，为 Cell 11 删掉 `Recovery_Hours` 提供铁证！
+
+---
+
+### 四、Cell 11：合并重复行、填补缺失值、拆 Trigger 层级 & 删冗余列（6 步收官）
+
+1. **合并重复/半重复事件（`2,546 → 2,400`）**：
+   - `clean_df = df.groupby("Episode_ID", as_index=False).first()`
+   - `.first()` 自动跳过 `NaN` 取每列第 1 个非空值（互补合并 `E0121`）；`as_index=False` 让 `Episode_ID` 保持普通列。
+2. **按人修复个人档案冲突 & 补空（6 个档案列）**：
+   - `person_mode = clean_df.groupby("Person_ID")[col].agg(lambda x: x.mode().iloc[0])`（每人取众数，`.iloc[0]` 防并列第一）。
+   - `clean_df[col] = clean_df["Person_ID"].map(person_mode)`（按 `Person_ID` 查表覆盖，一举修复冲突 + 填满空值）。
+   - `clean_df[profile_cols].isna().sum().sum()`：第 1 个 `.sum()` 算每列缺几个，第 2 个 `.sum()` 加成总和 = **`0`**。
+3. **事件级分类列补空**：
+   - `clean_df[col] = clean_df[col].fillna(clean_df[col].mode().iloc[0])`（`.fillna()` 只填空值，不动已有值）。
+4. **场景/结果感知中位数填补数字列**：
+   - `clean_df.groupby("Setting")["Noise_dB"].transform("median")`：按场景算中位数并**拉回 2,400 行等长**填补（家里安静、商场吵，比全表中位数更科学）；`Recovery_Minutes` 和 `Caregiver_Rating` 按 `Outcome` 分组填补（评分加 `.round().astype(int)` 转 1–5 整数）；`Age` 没空值后 `.astype(int)` 转回整数。
+5. **拆分 Trigger 3 层级**：
+   - `parts = clean_df["Trigger"].str.split("/", expand=True)`（`expand=True` 直接展开成 3 列表格）：
+     - `Trigger_Category = parts[0]`（Level 1，5 大类）
+     - `Trigger_Subcategory = parts[0] + "/" + parts[1]`（Level 2，9 子类 → **Strategy B 主力**）
+     - `Trigger_Specific = parts[2]`（Level 3，21 细类 → **Strategy A 对照**）
+6. **删 6 个无用列 + 最终验收**：
+   - `modeling_df = clean_df.drop(columns=drop_cols)`（删 `Episode_ID`, `Date`, `Person_ID`, `Recovery_Hours`, `Centre`, `Staff_Notes`）。
+   - `modeling_df.isna().sum().sum()` = **`0`**；`.describe().round(2)` 一键打印数字列统计摘要表！
