@@ -208,7 +208,7 @@
     <tr><td>Member 1 (Name &amp; ID)</td><td>Aziel Tan Zheng Chuan (261UC240LY)</td></tr>
     <tr><td>Member 2 (Name &amp; ID)</td><td>See Wing Kit (261UC240PJ)</td></tr>
     <tr><td>Dataset</td><td><code>Autism_Support_Episodes.csv</code> (2,551 raw / 2,400 cleaned episodes)</td></tr>
-    <tr><td>Submission Date</td><td>2 January 2026 (Week 8)</td></tr>
+    <tr><td>Submission</td><td>Week 8 via eBwise</td></tr>
   </table>
 
   <div class="cover-footer">
@@ -225,7 +225,7 @@
 <p>This study applies <strong>Association Rule Mining (ARM)</strong>—specifically <strong>Apriori</strong> and <strong>FP-Growth</strong>—to the synthetic <code>Autism_Support_Episodes</code> dataset (2,551 raw logs across 160 individuals aged 4–34). Unlike black-box predictive models, ARM produces transparent <em>IF–THEN</em> rules quantified by support, confidence, lift, conviction, and Zhang's metric, enabling support staff, educators, and caregivers to inspect, validate, and act upon discovered patterns directly.</p>
 
 <h2 class="sub">1.2 Review of Related Studies</h2>
-<p>Prior data mining and machine learning research on autism-related datasets spans four primary data modalities: screening questionnaires, wearable physiological sensors, sensory processing profiles, and behavioural support logs. Five peer-reviewed studies are reviewed and contrasted with our work below:</p>
+<p>Prior data mining and machine learning research on autism-related datasets spans four primary data modalities: screening questionnaires, wearable physiological sensors, sensory processing profiles, and behavioural support logs. Four empirical studies and one review are compared with our work below:</p>
 
 <table class="data-table">
   <thead>
@@ -240,7 +240,7 @@
   <tbody>
     <tr>
       <td><strong>Akter et al. (2026)</strong></td>
-      <td>Q-Chat-10 (toddlers) &amp; AQ-10 (adolescents/adults) screening questionnaires.</td>
+      <td>Q-Chat-10 (toddlers) and AQ-10 (children, adolescents and adults) screening questionnaires.</td>
       <td>Association Rule Mining: Apriori, Predictive Apriori, and Tertius.</td>
       <td>Age-specific communication and activity-switching markers produced stronger rules than demographic variables.</td>
       <td><strong>Similar:</strong> Uses ARM (Apriori) for interpretable rules.<br><strong>Different:</strong> Targets static screening risk rather than dynamic support episodes &amp; strategy outcomes.</td>
@@ -263,8 +263,8 @@
       <td><strong>Goodwin et al. (2019)</strong></td>
       <td>Wrist-worn biosensor streams (EDA, HR/HRV, accelerometry) from 20 autistic youth in inpatient care.</td>
       <td>Time-series feature extraction + Ridge-regularized Logistic Regression.</td>
-      <td>Predicted escalating distress 1–3 minutes before observable onset (mean AUC 0.71–0.84) using autonomic arousal.</td>
-      <td><strong>Similar:</strong> Targets real-world distress episodes.<br><strong>Different:</strong> Relies on intrusive physiological hardware &amp; supervised models vs. non-invasive contextual logs &amp; ARM.</td>
+      <td>Predicted aggression toward others one minute before onset using three minutes of prior biosensor data. Mean AUC was 0.71 for the global model and 0.84 for person-specific models.</td>
+      <td><strong>Similar:</strong> Analyzes recorded events over time. <strong>Different:</strong> Uses wearable signals to predict aggression toward others. Our study describes support-episode associations using contextual logs.</td>
     </tr>
     <tr>
       <td><strong>Lane, Molloy, &amp; Bishop (2014)</strong></td>
@@ -276,7 +276,7 @@
   </tbody>
 </table>
 
-<p><strong>Research Gap Addressed:</strong> While screening studies (Akter et al., 2026; Thabtah et al., 2019) focus on identifying autistic traits and biosensor studies (Goodwin et al., 2019) predict physiological arousal, comparatively few studies apply <em>unsupervised Association Rule Mining</em> to structured day-to-day support logs that jointly capture individual profiles, hierarchical triggers, environmental stressors, support strategies, and caregiver-rated outcomes. Furthermore, our work explicitly evaluates how preprocessing design—specifically concept hierarchy roll-up and domain-guided discretization—governs the discoverability of actionable rules.</p>
+<p><strong>Research Gap Addressed:</strong> While screening studies (Akter et al., 2026; Thabtah et al., 2019) focus on identifying autistic traits and biosensor studies (Goodwin et al., 2019) use physiological signals to predict observed behavior, comparatively few studies apply <em>unsupervised Association Rule Mining</em> to structured day-to-day support logs that jointly capture individual profiles, hierarchical triggers, environmental stressors, support strategies, and caregiver-rated outcomes. Furthermore, our work explicitly evaluates how preprocessing design—specifically concept hierarchy roll-up and domain-guided discretization—governs the discoverability of actionable rules.</p>
 
 <!-- ==================== 3. EXPLORATORY QUESTIONS ==================== -->
 <h1 class="sec">2. Formulating Exploratory Questions</h1>
@@ -314,24 +314,24 @@
 <p>Reading the CSV strictly as raw strings before automatic type inference revealed extensive, realistic data quality issues across nearly every column:</p>
 <ul>
   <li><strong>Completely Empty Rows:</strong> 5 blank records (indices 346, 915, 1707, 1871, 2100).</li>
-  <li><strong>Duplicate &amp; Near-Duplicate Episodes:</strong> 143 duplicate <code>Episode_ID</code>s accounting for 146 extra rows—74 exact verbatim copies and 71 near-duplicates with differing formatting (e.g., <code>17/6/2025</code> vs. <code>17-Jun-2025</code>, <code>51.5</code> vs. <code>51.5 dB</code>) or complementary missing cells (e.g., <code>E0121</code> had valid <code>Caregiver_Rating=3</code> in copy 1 and valid <code>Noise_dB=53.8</code> + <code>Co_occurring=adhd</code> in copy 2).</li>
+  <li><strong>Duplicate episodes:</strong> There are 78 extra exact duplicate rows in the full CSV, or 74 after excluding the five blank rows. Among non-empty records, 143 repeated episode IDs account for 146 extra rows, including exact copies and near-duplicates.</li>
   <li><strong>Identifier &amp; Profile Conflicts:</strong> <code>Person_ID</code> had 205 raw strings due to leading/trailing spaces and lowercase (e.g., <code>" p067"</code>), normalizing to exactly <strong>160 individuals</strong>. Across episodes of the same person, 18 individuals had a single typo in <code>Age</code> and 22 had a single conflict in <code>Support_Level</code>, while <code>Gender</code>, <code>Communication</code>, <code>Sensory_Sensitivity</code>, and <code>Co_occurring</code> had zero conflicts once standardized.</li>
   <li><strong>Text Placeholders, Unit Suffixes, and Impossible Values:</strong> Missingness was disguised as <code>N/A</code>, <code>NA</code>, <code>null</code>, <code>unknown</code>, <code>?</code>, <code>-</code>, and <code>none</code>. Numeric fields contained embedded units (<code>65.9dB</code>, <code>13 yrs</code>, <code>7.3hrs</code>, <code>4 stars</code>, <code>5/5</code>), comma decimals (<code>52,5</code>), and sentinel/impossible values: <code>Age</code> ∈ {−5, 0, 36, 44, 99, 147, 150, 210}, <code>Noise_dB</code> ∈ {−20, 0 [54 rows], 250, 310, 999}, <code>Sleep_Hours</code> ∈ {−2, −1, 19, 24, 25, 30}, <code>Hours_Since_Meal</code> ∈ {−1, 48, 72}, <code>Recovery_Minutes</code> ∈ {−10, 0, 999, 1440}, and <code>Caregiver_Rating</code> ∈ {0, 6, 7, 10}.</li>
-  <li><strong>Redundant, Constant, and Ultra-Sparse Columns:</strong> <code>Recovery_Hours</code> is an exact linear duplicate of <code>Recovery_Minutes</code> (Pearson <em>r</em> = 1.0000); <code>Centre</code> is 100% constant (<code>Centre A</code>); and <code>Staff_Notes</code> is 97.09% empty.</li>
+  <li><strong>Redundant, constant and sparse fields:</strong> Before imputation, recovery minutes and hours have Pearson <em>r</em> = 0.999958. We use minutes as the duration measure. Among non-empty records, <code>Centre</code> is constant and <code>Staff_Notes</code> is 97.1% empty.</li>
 </ul>
 
 <div class="figure-box">
   <img src="../figures/fig1_data_quality_audit.png" alt="Figure 1: Raw Data Quality Audit">
-  <div class="figure-caption">Figure 1: Breakdown of blank cells, text placeholders, and impossible/sentinel values across raw attributes (n = 2,546 non-empty rows). Noise_dB (11.0%), Sleep_Hours (10.3%), Co_occurring (8.0%), and Caregiver_Rating (7.4%) exhibited the highest anomaly rates.</div>
+  <div class="figure-caption">Figure 1. Blank cells, text placeholders and values outside the audit ranges across raw attributes (2,546 non-empty rows). Most affected fields: Noise_dB (11.0%), Sleep_Hours (10.2%), Co_occurring (8.0%), Caregiver_Rating (7.4%).</div>
 </div>
 
 <h2 class="sub">3.2 Key Distributions, Patterns, and Variable Suitability</h2>
 <p>After resolving structural anomalies (yielding <strong>2,400 unique episodes</strong> across 160 individuals, mean age 14.99 ± 6.66 years), exploratory visualization highlighted several critical patterns (Figures 2 and 3):</p>
 <ul>
-  <li><strong>Outcome Mix &amp; Recovery Asymmetry:</strong> 43.0% of episodes resulted in <code>Settled</code> (n = 1,032), 37.8% in <code>Meltdown</code> (n = 906), and 19.3% in <code>Shutdown</code> (n = 462). Crucially, Figure 2(b) shows that <strong>shutdowns have a higher median recovery duration than meltdowns</strong>, underscoring why quieter withdrawal responses require sustained decompression support.</li>
-  <li><strong>Strategy Usage vs. Effectiveness Paradox:</strong> Figure 2(c) reveals that <code>Verbal reassurance</code> is the <em>most frequently used</em> strategy (n = 579, 24.1%) yet achieves the <em>lowest settled rate</em> (well below the 43.0% average), whereas <code>Noise-cancelling headphones</code> and <code>Visual schedule</code> achieve substantially higher settled rates.</li>
+  <li><strong>Outcome Mix &amp; Recovery Asymmetry:</strong> 43.0% of episodes resulted in <code>Settled</code> (n = 1,032), 37.8% in <code>Meltdown</code> (n = 906), and 19.3% in <code>Shutdown</code> (n = 462). Crucially, Figure 2(b) shows that <strong>shutdowns have a higher median recovery duration than meltdowns</strong>, highlighting a difference in recovery duration in the synthetic logs.</li>
+  <li><strong>Recorded strategy use and settling rates:</strong> Figure 2(c) reveals that <code>Verbal reassurance</code> is the <em>most frequently used</em> strategy (n = 579, 24.1%) and has the <em>lowest observed settled rate</em> (well below the 43.0% average), whereas <code>Noise-cancelling headphones</code> and <code>Visual schedule</code> have higher observed settled rates.</li>
   <li><strong>Setting–Noise Alignment:</strong> Ambient noise varies strongly by setting (Figure 2d), from ~50 dB at Home to ~80 dB in Shopping malls and Public transport, justifying setting-stratified median imputation for missing <code>Noise_dB</code>.</li>
-  <li><strong>Outcome–Rating Coupling:</strong> Figure 3(c) confirms that <code>Caregiver_Rating</code> 4–5 aligns almost exclusively with <code>Settled</code>, whereas ratings 1–2 align with <code>Meltdown</code> and <code>Shutdown</code>—a vital insight that guides our anti-leakage rule filtering in Stage 3.</li>
+  <li><strong>Outcome–Rating Coupling:</strong> Figure 3(c) confirms that <code>Caregiver_Rating</code> 4–5 aligns almost exclusively with <code>Settled</code>, whereas ratings 1–2 align with <code>Meltdown</code> and <code>Shutdown</code>—which motivates keeping post-episode variables out of the main antecedents.</li>
 </ul>
 
 <div class="figure-box">
@@ -344,7 +344,7 @@
   <div class="figure-caption">Figure 3: Individual-level profiles (n = 160) showing (a) age distribution with developmental cutpoints, (b) support level vs. communication style, and (c) episode-level caregiver rating alignment with outcomes.</div>
 </div>
 
-<p><strong>Variable Suitability for ARM:</strong> Nineteen substantive attributes (6 Profile, 8 Environment, 1 hierarchical Trigger, 1 Strategy, 3 Outcome/Rating/Recovery) were retained for transaction encoding. Six attributes were excluded: <code>Episode_ID</code>, <code>Person_ID</code>, and <code>Date</code> (identifiers/timestamps), <code>Recovery_Hours</code> (perfectly collinear with <code>Recovery_Minutes</code>), <code>Centre</code> (zero variance), and <code>Staff_Notes</code> (97.1% empty unstructured text).</p>
+<p><strong>Variable Suitability for ARM:</strong> Nineteen substantive attributes (6 Profile, 8 Environment, 1 hierarchical Trigger, 1 Strategy, 3 Outcome/Rating/Recovery) were retained for transaction encoding. Six attributes were excluded: <code>Episode_ID</code>, <code>Person_ID</code>, and <code>Date</code> (identifiers/timestamps), <code>Recovery_Hours</code> (strongly correlated with <code>Recovery_Minutes</code>), <code>Centre</code> (zero variance), and <code>Staff_Notes</code> (97.1% empty unstructured text).</p>
 
 <!-- ==================== 5. DATA PREPROCESSING ==================== -->
 <h1 class="sec">4. Data Preprocessing</h1>
@@ -359,12 +359,13 @@
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step"><b>4. Coalesce Dups</b>Merge 143 dup IDs (2,546 &rarr; 2,400)</div>
   <div class="flow-arrow">&rarr;</div>
-  <div class="flow-step"><b>5. Profile Mode</b>Fix 40 conflicts; 0% profile NaN</div>
+  <div class="flow-step"><b>5. Profile Mode</b>Use each person’s most frequent profile values</div>
   <div class="flow-arrow">&rarr;</div>
   <div class="flow-step"><b>6. Impute &amp; Select</b>Context medians; drop 6 non-ARM cols</div>
 </div>
 
-<p>Two cleaning decisions warrant particular emphasis: (1) <strong>Coalescing duplicate <code>Episode_ID</code>s after standardization</strong> (taking the first non-null value per column) recovered missing data from complementary near-duplicates rather than discarding valid cells; and (2) <strong>Person-level modal reconciliation</strong> resolved all 18 age and 22 support-level recording errors while achieving 100% deterministic imputation for missing profile attributes. For remaining episode-level missingness, context-aware imputation was applied (<code>Noise_dB</code> by <code>Setting</code> median; <code>Recovery_Minutes</code> and <code>Caregiver_Rating</code> by <code>Outcome</code> median) to preserve realistic conditional distributions.</p>
+<p>After standardization, duplicate <code>Episode_ID</code>s are merged by keeping the first non-missing value in each field in source-file order. In 21 of the 143 duplicate groups, usable values still disagree in at least one field. These disagreements affected dates (20 groups), age (1) and support level (2), with some overlap. Date is excluded from mining. The most frequent standardized value per person determines each profile field, including age and support level. This resolves inconsistencies for modeling while retaining uncertainty about which original value was correct.</p>
+<p>After merging episodes, 48 support strategies, 91 recovery durations and 179 caregiver ratings still needed filling. Episode categories use a column mode. Noise uses the median for its setting, sleep and hours since meal use their overall medians, and recovery time and rating use medians within outcome. This last decision can reinforce outcome associations, so Section 6 checks the Q4 recovery rule on recorded fields. The full export includes IDs, dates and audit-only fields. The 22-column modeling table has no missing values.</p>
 
 <h2 class="sub">4.2 Comparison of Two Preprocessing Strategies for ARM</h2>
 <p>Because ARM operates on binary items, discretization and taxonomy granularity fundamentally govern which patterns meet minimum support. We implemented and contrasted two distinct strategies on the same 2,400 cleaned episodes (both using multi-hot encoding for the 5 <code>Sensory_Sensitivity</code> flags):</p>
@@ -385,37 +386,37 @@
     </tr>
     <tr>
       <td><strong>Continuous Variables</strong></td>
-      <td>Data-driven <strong>Equal-Frequency Quantiles</strong> (<code>qcut</code> tertiles: Noise &lt;59.7 / 59.7–71.2 / &gt;71.2 dB; Recovery ≤8 / 8–24 / &gt;24 min).</td>
-      <td><strong>Domain-Meaningful Thresholds:</strong> Age (Child 4–11, Teen 12–17, Adult 18–34); Noise (Quiet &lt;55, Moderate 55–70, Loud &gt;70 dB); Sleep (&lt;6.5, 6.5–8.5, &gt;8.5 h); Meal (&lt;2, 2–4, &gt;4 h); Recovery (Quick ≤10, Moderate 11–30, Long &gt;30 min).</td>
+      <td>Data-driven <strong>Quantile Discretization</strong> (<code>qcut</code> tertiles: Noise ≤59.7 / &gt;59.7–71.7 / &gt;71.7 dB; Recovery ≤8 / &gt;8–24 / &gt;24 min).</td>
+      <td><strong>Domain-Meaningful Thresholds:</strong> Age (Child 4–11, Teen 12–17, Adult 18–34); Noise (≤55, &gt;55–70, &gt;70 dB); Sleep (≤6.5, &gt;6.5–8.5, &gt;8.5 h); Meal (≤2, &gt;2–4, &gt;4 h); Recovery (≤10, &gt;10–30, &gt;30 min).</td>
     </tr>
     <tr>
       <td><strong>Caregiver Rating</strong></td>
       <td>Exact 5-point scale (<code>Rating=1</code> through <code>Rating=5</code>).</td>
-      <td>Grouped into clinical polarity bands: <code>Low (1–2)</code>, <code>Neutral (3)</code>, <code>High (4–5)</code>.</td>
+      <td>Grouped into rating bands: <code>Low (1–2)</code>, <code>Neutral (3)</code>, <code>High (4–5)</code>.</td>
     </tr>
     <tr>
       <td><strong>Item Dimensionality</strong></td>
-      <td><strong>81 binary items</strong> (higher fragmentation).</td>
-      <td><strong>67 binary items</strong> (more compact, higher per-item support).</td>
+      <td><strong>85 binary items</strong> (higher fragmentation).</td>
+      <td><strong>71 binary items</strong> (more compact, higher per-item support).</td>
     </tr>
     <tr>
       <td><strong>Impact on ARM</strong></td>
       <td>Individual Level-3 triggers average only 4.8% support, causing Trigger + Strategy + Outcome combinations to fall below 2.5–3.0% support (<strong>0 trigger-linked actionable rules at min_sup = 3%</strong>).</td>
-      <td>Rolling triggers up to Level 2 raises average trigger support to 11.1%, unlocking <strong>63 trigger-linked actionable rules at min_sup = 3%</strong> and clinically interpretable thresholds.</td>
+      <td>Rolling triggers up to Level 2 raises average trigger support to 11.1%, unlocking <strong>63 trigger-linked actionable rules at min_sup = 3%</strong> with cutoffs stated in original units.</td>
     </tr>
   </tbody>
 </table>
 
 <div class="figure-box">
   <img src="../figures/fig4_preprocessing_comparison.png" alt="Figure 4: Preprocessing Comparison">
-  <div class="figure-caption">Figure 4: Comparison of Strategy A (equal-frequency quantiles &amp; 21 specific triggers) vs. Strategy B (domain thresholds &amp; 9 trigger subcategories). Notice how Strategy B aligns Recovery_Minutes with the natural ≤10 min settled cluster and lifts trigger support cleanly above the 3% threshold.</div>
+  <div class="figure-caption">Figure 4: Comparison of Strategy A (tertiles &amp; 21 specific triggers) vs. Strategy B (domain thresholds &amp; 9 trigger subcategories). The panels show the actual noise and recovery cutpoints and the support distribution at each trigger level.</div>
 </div>
 
 <!-- ==================== 6. ASSOCIATION RULE MINING ==================== -->
 <h1 class="sec">5. Association Rule Mining</h1>
 
 <h2 class="sub">5.1 Apriori vs. FP-Growth Benchmark and Threshold Selection</h2>
-<p>Both <strong>Apriori</strong> (breadth-first candidate generation) and <strong>FP-Growth</strong> (depth-first prefix-tree mining) were executed across five minimum support thresholds (3%, 4%, 5%, 7%, 10%) with <code>max_len = 4</code> (up to 3 antecedent conditions + 1 target consequent). To prevent trivial post-hoc tautologies (e.g., <code>Recov=Quick &rArr; Outcome=Settled</code> with confidence 1.00), we defined <strong>Actionable Rules</strong> strictly as rules with <em>pre-outcome antecedents only</em> (Profile, Environment, Trigger, Strategy) and a <em>single target consequent</em> (<code>Outcome</code>, <code>Rating</code>, or <code>Recov</code>) satisfying <code>confidence &ge; 0.45</code> and <code>lift &ge; 1.25</code>.</p>
+<p>Both <strong>Apriori</strong> (breadth-first candidate generation) and <strong>FP-Growth</strong> (depth-first prefix-tree mining) were executed across five minimum support thresholds (3%, 4%, 5%, 7%, 10%) with <code>max_len = 4</code> (up to 3 antecedent conditions + 1 target consequent). To focus on antecedents that do not require post-episode information, we defined <strong>Actionable Rules</strong> strictly as rules with <em>pre-outcome antecedents only</em> (Profile, Environment, Trigger, Strategy) and a <em>single target consequent</em> (<code>Outcome</code>, <code>Rating</code>, or <code>Recov</code>) satisfying <code>confidence &ge; 0.45</code> and <code>lift &ge; 1.25</code>.</p>
 
 <table class="data-table">
   <thead>
@@ -426,36 +427,36 @@
       <th>Apriori (s)</th>
       <th>FP-Growth (s)</th>
       <th>Identical?</th>
-      <th>All Rules</th>
+      <th>Rules at conf. ≥ .45 and lift ≥ 1.25</th>
       <th>Actionable Rules</th>
       <th>Trigger-Linked Rules</th>
       <th>Max Lift</th>
     </tr>
   </thead>
   <tbody>
-    <tr><td>Strategy A (Fine/Quantile)</td><td>0.03</td><td>33,650</td><td>1.73</td><td>6.34</td><td>True</td><td>17,810</td><td>774</td><td><strong>0</strong></td><td>1.99</td></tr>
-    <tr><td>Strategy A (Fine/Quantile)</td><td>0.04</td><td>19,035</td><td>0.95</td><td>3.81</td><td>True</td><td>11,115</td><td>369</td><td><strong>0</strong></td><td>1.99</td></tr>
-    <tr><td>Strategy A (Fine/Quantile)</td><td>0.05</td><td>11,944</td><td>0.49</td><td>2.74</td><td>True</td><td>7,245</td><td>169</td><td><strong>0</strong></td><td>1.85</td></tr>
-    <tr><td>Strategy A (Fine/Quantile)</td><td>0.10</td><td>2,165</td><td>0.11</td><td>0.99</td><td>True</td><td>1,296</td><td>11</td><td><strong>0</strong></td><td>1.60</td></tr>
-    <tr><td><strong>Strategy B (Hierarchy/Domain)</strong></td><td><strong>0.03</strong></td><td><strong>38,824</strong></td><td><strong>1.51</strong></td><td><strong>7.21</strong></td><td><strong>True</strong></td><td><strong>22,747</strong></td><td><strong>1,143</strong></td><td><strong>63</strong></td><td><strong>2.20</strong></td></tr>
-    <tr><td>Strategy B (Hierarchy/Domain)</td><td>0.04</td><td>23,066</td><td>1.10</td><td>4.65</td><td>True</td><td>14,959</td><td>523</td><td>14</td><td>2.09</td></tr>
-    <tr><td>Strategy B (Hierarchy/Domain)</td><td>0.05</td><td>14,856</td><td>0.60</td><td>3.26</td><td>True</td><td>10,396</td><td>255</td><td>3</td><td>1.75</td></tr>
-    <tr><td>Strategy B (Hierarchy/Domain)</td><td>0.10</td><td>3,000</td><td>0.18</td><td>1.13</td><td>True</td><td>2,631</td><td>11</td><td>0</td><td>1.37</td></tr>
+    <tr><td>Strategy A (Fine/Quantile)</td><td>0.03</td><td>33,650</td><td>1.014</td><td>2.930</td><td>True</td><td>17,810</td><td>774</td><td>0</td><td>1.99</td></tr>
+    <tr><td>Strategy A (Fine/Quantile)</td><td>0.04</td><td>19,035</td><td>0.316</td><td>1.550</td><td>True</td><td>11,115</td><td>369</td><td>0</td><td>1.99</td></tr>
+    <tr><td>Strategy A (Fine/Quantile)</td><td>0.05</td><td>11,944</td><td>0.460</td><td>0.770</td><td>True</td><td>7,245</td><td>169</td><td>0</td><td>1.85</td></tr>
+    <tr><td>Strategy A (Fine/Quantile)</td><td>0.07</td><td>5,585</td><td>0.206</td><td>0.713</td><td>True</td><td>3,366</td><td>42</td><td>0</td><td>1.65</td></tr>
+    <tr><td>Strategy A (Fine/Quantile)</td><td>0.10</td><td>2,165</td><td>0.104</td><td>0.481</td><td>True</td><td>1,296</td><td>11</td><td>0</td><td>1.60</td></tr>
+    <tr><td>Strategy B (Hierarchy/Domain)</td><td>0.03</td><td>38,824</td><td>1.030</td><td>3.466</td><td>True</td><td>22,747</td><td>1,143</td><td>63</td><td>2.20</td></tr>
+    <tr><td>Strategy B (Hierarchy/Domain)</td><td>0.04</td><td>23,066</td><td>0.593</td><td>2.040</td><td>True</td><td>14,959</td><td>523</td><td>14</td><td>2.09</td></tr>
+    <tr><td>Strategy B (Hierarchy/Domain)</td><td>0.05</td><td>14,856</td><td>0.449</td><td>1.808</td><td>True</td><td>10,396</td><td>255</td><td>3</td><td>1.75</td></tr>
+    <tr><td>Strategy B (Hierarchy/Domain)</td><td>0.07</td><td>7,110</td><td>0.223</td><td>1.150</td><td>True</td><td>5,594</td><td>55</td><td>0</td><td>1.65</td></tr>
+    <tr><td>Strategy B (Hierarchy/Domain)</td><td>0.10</td><td>3,000</td><td>0.106</td><td>0.645</td><td>True</td><td>2,631</td><td>11</td><td>0</td><td>1.37</td></tr>
   </tbody>
 </table>
 
-<div class="callout">
-  <strong>Empirical Algorithm Observation (Apriori vs. FP-Growth):</strong> Across all 10 benchmark runs, Apriori and FP-Growth produced <strong>100% mathematically identical frequent itemsets</strong>. Interestingly, in <code>mlxtend 0.25</code>, Apriori (0.11–1.73 s) ran ~4–6&times; faster than FP-Growth (0.99–7.21 s). This occurs because <code>apriori(low_memory=True)</code> leverages vectorized NumPy array operations on our compact, dense boolean matrix (2,400 &times; 67, capped at <code>max_len = 4</code>), whereas FP-Growth constructs pure-Python FP-Tree nodes recursively. On sparse, high-dimensional retail datasets with millions of transactions and long itemsets, FP-Growth's avoidance of candidate generation dominates.
-</div>
+<div class="callout"><strong>Benchmark result.</strong> Both miners returned the same itemsets and support at each of the ten strategy/threshold combinations. In the executed submission notebook, Apriori took 0.104–1.030 s and FP-Growth took 0.481–3.466 s. These are single-run timings for this dataset and environment (mlxtend 0.25.0).</div>
 
-<p>For our primary knowledge discovery run, we selected <strong><code>min_support = 0.025</code> (60 episodes)</strong> on Strategy B—low enough to capture clinically vital minority outcomes such as <code>Shutdown</code> (19.3% base rate) and specific Trigger–Strategy interactions, while maintaining statistical reliability. This yielded <strong>1,744 actionable rules</strong> under Strategy B (vs. 1,160 under Strategy A). Rules were evaluated using <strong>Support</strong> (frequency), <strong>Confidence</strong> (conditional probability), <strong>Lift</strong> (strength relative to independence), <strong>Conviction</strong> (implication directional strength), and <strong>Zhang's Metric</strong> (&minus;1 to +1 association scale).</p>
+<p>The primary run used <strong>minimum support 0.025 (60 episodes)</strong>, minimum confidence 0.45 and minimum lift 1.25. The lower support threshold retains some trigger–strategy combinations missed at 3%. It yielded <strong>1,744 actionable rules</strong> in B and 1,160 in A. Support is joint frequency, confidence is the observed conditional proportion, and lift compares it with the consequent’s overall frequency. Conviction and Zhang’s metric are also saved in the notebook’s rule table.</p>
 
 <div class="figure-box">
   <img src="../figures/fig5_algorithm_strategy_comparison.png" alt="Figure 5: Algorithm and Strategy Comparison">
   <div class="figure-caption">Figure 5: (a) Execution time scaling of Apriori vs. FP-Growth across minimum support thresholds; (b) Strategy B's concept hierarchy and domain discretization substantially increase actionable and trigger-linked rule discovery at min_support = 2.5%.</div>
 </div>
 
-<h2 class="sub">5.2 Key Discovered Association Rules (Strategy B, min_sup = 0.025)</h2>
+<h2 class="sub">5.2 Selected Association Rules (minimum support 0.025)</h2>
 <table class="data-table">
   <thead>
     <tr>
@@ -469,22 +470,24 @@
     </tr>
   </thead>
   <tbody>
-    <tr><td>Q1</td><td><code>Strategy=Noise-cancelling headphones &amp; Transition=No &amp; TrigSub=Sensory/Auditory</code></td><td><code>Outcome=Settled</code></td><td>0.029</td><td>0.841</td><td><strong>1.96</strong></td><td>0.506</td></tr>
-    <tr><td>Q1</td><td><code>Strategy=Noise-cancelling headphones &amp; TrigSub=Sensory/Auditory</code></td><td><code>Outcome=Settled</code></td><td>0.038</td><td>0.796</td><td><strong>1.85</strong></td><td>0.483</td></tr>
-    <tr><td>Q1</td><td><code>Strategy=Noise-cancelling headphones &amp; TrigSub=Sensory/Auditory</code></td><td><code>Rating=High(4-5)</code></td><td>0.037</td><td>0.788</td><td><strong>1.83</strong></td><td>0.476</td></tr>
-    <tr><td>Q1</td><td><code>Strategy=Visual schedule &amp; TrigSub=Change/Schedule</code></td><td><code>Outcome=Settled</code></td><td>0.025</td><td>0.763</td><td><strong>1.77</strong></td><td>0.451</td></tr>
-    <tr><td>Q1*</td><td><code>RoutineChg=No &amp; Strategy=Visual schedule &amp; TrigCat=Change</code> (L1 view)</td><td><code>Rating=High(4-5)</code></td><td>0.029</td><td>0.843</td><td><strong>1.96</strong></td><td>0.507</td></tr>
-    <tr><td>Q2</td><td><code>Noise=Loud(&gt;70dB) &amp; RoutineChg=Yes &amp; Transition=Yes</code></td><td><code>Outcome=Meltdown</code></td><td>0.043</td><td>0.730</td><td><strong>1.94</strong></td><td>0.513</td></tr>
-    <tr><td>Q2</td><td><code>RoutineChg=Yes &amp; Strategy=Verbal reassurance &amp; Transition=Yes</code></td><td><code>Outcome=Meltdown</code></td><td>0.026</td><td>0.724</td><td><strong>1.92</strong></td><td>0.497</td></tr>
-    <tr><td>Q2</td><td><code>RoutineChg=Yes &amp; Sensory=Sound &amp; Transition=Yes</code></td><td><code>Outcome=Meltdown</code></td><td>0.070</td><td>0.659</td><td><strong>1.75</strong></td><td>0.478</td></tr>
-    <tr><td>Q3</td><td><code>RoutineChg=Yes &amp; Strategy=Verbal reassurance &amp; Transition=Yes</code></td><td><code>Rating=Low(1-2)</code></td><td>0.028</td><td>0.759</td><td><strong>1.74</strong></td><td>0.443</td></tr>
-    <tr><td>Q3</td><td><code>Comm=Minimally verbal &amp; Sensory=Sound &amp; Strategy=Verbal reassurance</code></td><td><code>Rating=Low(1-2)</code></td><td>0.037</td><td>0.712</td><td><strong>1.64</strong></td><td>0.411</td></tr>
-    <tr><td>Q3</td><td><code>CoOcc=Anxiety &amp; Gender=Male &amp; Strategy=Verbal reassurance</code></td><td><code>Recov=Long(&gt;30m)</code></td><td>0.027</td><td>0.524</td><td><strong>2.23</strong></td><td>0.582</td></tr>
-    <tr><td>Q3</td><td><code>Noise=Loud(&gt;70dB) &amp; Sensory=Sound &amp; Strategy=Verbal reassurance</code></td><td><code>Recov=Long(&gt;30m)</code></td><td>0.038</td><td>0.517</td><td><strong>2.20</strong></td><td>0.588</td></tr>
-    <tr><td>Q4</td><td><code>Crowd=High &amp; RoutineChg=No &amp; Sensory=Touch</code></td><td><code>Outcome=Shutdown</code></td><td>0.026</td><td>0.453</td><td><strong>2.35</strong></td><td>0.611</td></tr>
-    <tr><td>Q4&dagger;</td><td><code>Outcome=Shutdown &amp; Rating=Low(1-2)</code> (outcome-to-recovery signature)</td><td><code>Recov=Long(&gt;30m)</code></td><td>0.098</td><td>0.701</td><td><strong>2.99</strong></td><td>0.774</td></tr>
+    <tr><td>Q1</td><td><code>Strategy=Noise-cancelling headphones AND Transition=No AND TrigSub=Sensory/Auditory</code></td><td><code>Outcome=Settled</code></td><td>0.029</td><td>0.841</td><td><strong>1.96</strong></td><td>0.506</td></tr>
+    <tr><td>Q1</td><td><code>Strategy=Noise-cancelling headphones AND TrigSub=Sensory/Auditory</code></td><td><code>Outcome=Settled</code></td><td>0.037</td><td>0.796</td><td><strong>1.85</strong></td><td>0.483</td></tr>
+    <tr><td>Q1</td><td><code>Strategy=Noise-cancelling headphones AND TrigSub=Sensory/Auditory</code></td><td><code>Rating=High(4-5)</code></td><td>0.037</td><td>0.788</td><td><strong>1.83</strong></td><td>0.476</td></tr>
+    <tr><td>Q1</td><td><code>Strategy=Visual schedule AND TrigSub=Change/Schedule</code></td><td><code>Outcome=Settled</code></td><td>0.025</td><td>0.763</td><td><strong>1.77</strong></td><td>0.451</td></tr>
+    <tr><td>Q1*</td><td><code>RoutineChg=No AND Strategy=Visual schedule AND TrigCat=Change</code></td><td><code>Rating=High(4-5)</code></td><td>0.029</td><td>0.843</td><td><strong>1.96</strong></td><td>0.507</td></tr>
+    <tr><td>Q2</td><td><code>Noise=Loud(&gt;70dB) AND RoutineChg=Yes AND Transition=Yes</code></td><td><code>Outcome=Meltdown</code></td><td>0.043</td><td>0.730</td><td><strong>1.94</strong></td><td>0.513</td></tr>
+    <tr><td>Q2</td><td><code>RoutineChg=Yes AND Strategy=Verbal reassurance AND Transition=Yes</code></td><td><code>Outcome=Meltdown</code></td><td>0.026</td><td>0.724</td><td><strong>1.92</strong></td><td>0.497</td></tr>
+    <tr><td>Q2</td><td><code>RoutineChg=Yes AND Sensory=Sound AND Transition=Yes</code></td><td><code>Outcome=Meltdown</code></td><td>0.070</td><td>0.659</td><td><strong>1.75</strong></td><td>0.478</td></tr>
+    <tr><td>Q3</td><td><code>RoutineChg=Yes AND Strategy=Verbal reassurance AND Transition=Yes</code></td><td><code>Rating=Low(1-2)</code></td><td>0.028</td><td>0.759</td><td><strong>1.74</strong></td><td>0.443</td></tr>
+    <tr><td>Q3</td><td><code>Comm=Minimally verbal AND Sensory=Sound AND Strategy=Verbal reassurance</code></td><td><code>Rating=Low(1-2)</code></td><td>0.037</td><td>0.712</td><td><strong>1.64</strong></td><td>0.410</td></tr>
+    <tr><td>Q3</td><td><code>CoOcc=Anxiety AND Gender=Male AND Strategy=Verbal reassurance</code></td><td><code>Recov=Long(&gt;30m)</code></td><td>0.027</td><td>0.524</td><td><strong>2.23</strong></td><td>0.582</td></tr>
+    <tr><td>Q3</td><td><code>Noise=Loud(&gt;70dB) AND Sensory=Sound AND Strategy=Verbal reassurance</code></td><td><code>Recov=Long(&gt;30m)</code></td><td>0.037</td><td>0.517</td><td><strong>2.20</strong></td><td>0.588</td></tr>
+    <tr><td>Q4</td><td><code>Crowd=High AND RoutineChg=No AND Sensory=Touch</code></td><td><code>Outcome=Shutdown</code></td><td>0.026</td><td>0.453</td><td><strong>2.35</strong></td><td>0.611</td></tr>
+    <tr><td>Q4†</td><td><code>Outcome=Shutdown AND Rating=Low(1-2)</code></td><td><code>Recov=Long(&gt;30m)</code></td><td>0.098</td><td>0.701</td><td><strong>2.99</strong></td><td>0.773</td></tr>
   </tbody>
 </table>
+
+<p class="table-note">Q1* uses the separate Level 1 trigger analysis. Q4† is a descriptive rule with post-episode fields in its antecedent.</p>
 
 <div class="figure-box">
   <img src="../figures/fig6_rules_scatter_and_top_lift.png" alt="Figure 6: Rules Scatter and Top Lift">
@@ -496,40 +499,40 @@
 
 <h2 class="sub">6.1 Answering the Exploratory Questions</h2>
 <ul>
-  <li><strong>Q1 — Trigger-Matched Proactive Supports Strongly Promote Settling:</strong> The mined rules decisively confirm Q1. Pairing <code>Noise-cancelling headphones</code> with <code>Sensory/Auditory</code> triggers raises the settling probability from 43.0% (baseline) to <strong>79.6%</strong> (lift = 1.85; <strong>84.1%</strong> when no transition is underway, lift = 1.96), with equally high caregiver ratings (78.8–82.9%, lift = 1.83–1.93) and quick recovery (&le;10 min: 85.0–89.0%, lift = 1.91–2.00). Likewise, pairing <code>Visual schedule</code> with <code>Change/Schedule</code> (or broader <code>Change</code>) triggers achieves 76.3–84.3% settled and high-rating rates (lift = 1.77–1.96). Figure 7 visually confirms this sharp diagonal of trigger-specific effectiveness.</li>
-  <li><strong>Q2 — Compounding Stressors Nearly Double Meltdown Likelihood:</strong> Confirming Q2, the triple intersection of <code>Noise=Loud (&gt;70 dB)</code>, <code>RoutineChg=Yes</code>, and <code>Transition=Yes</code> drives meltdown probability to <strong>73.0%</strong> (nearly double the 37.8% baseline; lift = 1.94, Zhang = 0.513). Even without loud noise, combining routine change and transition for sound-sensitive individuals yields a 65.9% meltdown rate across 7.0% of all episodes (lift = 1.75).</li>
-  <li><strong>Q3 — Verbal Reassurance Creates a Support Mismatch Under Load:</strong> Confirming Q3, <code>Verbal reassurance</code>—despite being staff's most common response (24.1% of logs)—strongly associates with <code>Rating=Low (1–2)</code> when offered to <strong>minimally verbal individuals with sound sensitivity</strong> (conf = 71.2%, lift = 1.64) or during routine-change transitions (conf = 75.9%, lift = 1.74). More strikingly, verbal reassurance in loud environments (&gt;70 dB) or for individuals with co-occurring anxiety doubles the probability of <strong>prolonged recovery (&gt;30 min)</strong> (conf = 50.0–52.4%, lift = 2.13–2.23). Clinically, adding spoken input during sensory or anxious overload intensifies cognitive demand rather than relieving distress.</li>
-  <li><strong>Q4 — Quieter Shutdowns Occur Without Routine Disruptions Yet Require Longer Recovery:</strong> Confirming Q4, <code>Crowd=High &amp; RoutineChg=No &amp; Sensory=Touch &rArr; Outcome=Shutdown</code> achieved the highest lift of any pre-outcome rule (<strong>lift = 2.35</strong>, conf = 45.3% vs. 19.3% baseline, Zhang = 0.611). Crucially, because <code>RoutineChg=No</code>, staff may not anticipate distress; yet once a shutdown with low strategy effectiveness occurs, <strong>70.1% require more than 30 minutes to recover</strong> (lift = 2.99).</li>
+  <li><strong>Q1 — Trigger and support matches.</strong> Among episodes with auditory triggers and noise-cancelling headphones, 79.6% settled (lift 1.85, overall settled rate 43.0%). With no transition as an additional condition, 84.1% settled (lift 1.96). The schedule-change and visual-schedule combination had a settled proportion of 76.2% (lift 1.77). The L1 rule reports a separate high-rating association in the broader change category.</li>
+  <li><strong>Q2 — Co-occurring stressors.</strong> When loud noise, a routine change and a transition all appeared, 73.0% of episodes recorded a meltdown (lift 1.94, overall meltdown rate 37.8%). The three conditions jointly define this comparison.</li>
+  <li><strong>Q3 — Verbal reassurance in context.</strong> The rule combining verbal reassurance, a minimally verbal profile and sound sensitivity yielded 71.2% low ratings (lift 1.64). In episodes with verbal reassurance, loud noise and sound sensitivity, 51.7% had recovery over 30 minutes (lift 2.20). Severity may influence both the choice of support and these outcomes.</li>
+  <li><strong>Q4 — Shutdown and recovery.</strong> Among episodes with crowding, touch sensitivity and no routine change, 45.3% resulted in shutdown (lift 2.35, overall shutdown rate 19.2%). In the descriptive rule for low-rated shutdowns, 70.1% had recovery over 30 minutes (lift 2.99). Restricting the calculation to episodes with recorded outcome, rating and recovery gave 204/292 (69.9%, lift 2.97), compared with 235/335 in the full run.</li>
 </ul>
 
 <div class="figure-box">
   <img src="../figures/fig7_strategy_trigger_heatmap.png" alt="Figure 7: Trigger x Strategy Heatmap">
-  <div class="figure-caption">Figure 7: Clinical effectiveness matrix showing (a) Settled Rate (%) and (b) Mean Caregiver Rating across Trigger Subcategories &times; Support Strategies, visually validating the trigger-matched gains of Q1 and the underperformance of Verbal reassurance in Q3.</div>
+  <div class="figure-caption">Figure 7. Settled proportion and mean caregiver rating by trigger and recorded support strategy. These cell summaries compare recorded episodes, and their sample sizes vary.</div>
 </div>
 
 <h2 class="sub">6.2 How Preprocessing Choices Shaped the Discovered Rules</h2>
-<p>Comparing Strategy A and Strategy B demonstrates that preprocessing is not merely clerical cleaning—it directly determines analytical discovery:</p>
+<p>The two encodings change which combinations can reach the same minimum support.</p>
 <ol>
-  <li><strong>Concept Hierarchy Roll-Up Unlocked Trigger Rules:</strong> Under Strategy A (21 specific Level-3 triggers), <em>zero</em> trigger-linked actionable rules survived at <code>min_support = 0.03</code> because each leaf trigger was too sparse (~4.8% support) to co-occur frequently with a specific strategy and outcome. Rolling triggers up to Level 2 (9 subcategories) immediately revealed 63 trigger-linked rules at 3% support (and the core Q1 headphones/visual-schedule pathways).</li>
-  <li><strong>Domain Thresholds Beat Blind Quantiles for Actionability:</strong> Strategy A's equal-frequency quantile bins split <code>Recovery_Minutes</code> at 8 and 24 minutes and <code>Noise_dB</code> at 59.7 and 71.2 dB—arbitrary data-dependent cutpoints. Strategy B's domain cutpoints (&le;10 min / &gt;30 min recovery; &gt;70 dB loud noise; grouped Low 1–2 / High 4–5 ratings) aligned with natural outcome clusters, raising actionable rule yield by <strong>50.3%</strong> (1,744 vs. 1,160 at <code>min_sup = 0.025</code>) and making every rule directly usable in a school or clinic protocol.</li>
-  <li><strong>Anti-Leakage Filtering Prevented Triviality:</strong> Without separating pre-outcome antecedents from outcome consequents, &gt;85% of mined rules were post-hoc tautologies (e.g., <code>Rating=High &rArr; Outcome=Settled</code>). Explicitly partitioning the item space focused evaluation exclusively on actionable decision rules (Figure 8).</li>
+  <li><strong>Trigger granularity.</strong> At 3% support, A returned no trigger-linked actionable rules, while B returned 63. A level-2 item pools episodes from multiple specific triggers, increasing the support available for a combination.</li>
+  <li><strong>Discretization and rating groups.</strong> A uses tertiles and exact ratings. B uses fixed noise and recovery cutoffs and groups ratings. At 2.5% support, B produced 1,744 actionable rules versus 1,160 for A, and 131 trigger-linked rules versus 1. The changes were tested together, so the comparison measures their combined effect.</li>
+  <li><strong>Rule direction.</strong> The main rule set puts pre-outcome items on the IF side and a single target on the THEN side. The Q4 recovery description is evaluated separately because its IF side includes observed episode results.</li>
 </ol>
 
 <div class="figure-box">
   <img src="../figures/fig8_rule_network_graph.png" alt="Figure 8: Rule Knowledge Network">
-  <div class="figure-caption">Figure 8: Synthesized knowledge network of the four discovered pathways (Q1 green = matched settling supports; Q2 red = compounding meltdown stressors; Q3 orange/brown = verbal reassurance mismatch; Q4 purple = shutdown &amp; prolonged recovery).</div>
+  <div class="figure-caption">Figure 8. Each arrow represents one rule. Its lift applies to all conditions in the corresponding IF box together. The dagger marks the descriptive Q4 rule.</div>
 </div>
 
 <!-- ==================== 8. CONCLUSION & FUTURE WORK ==================== -->
 <h1 class="sec">7. Conclusion and Future Work</h1>
-<p>This study designed and executed an end-to-end Association Rule Mining pipeline on 2,551 raw autism support episode logs (cleaned to 2,400 unique episodes across 160 individuals). Rigorous data cleaning—combining duplicate coalescing, person-level modal conflict resolution, and context-aware imputation—eliminated extensive real-world noise. Comparing two preprocessing strategies confirmed that concept hierarchy roll-up and domain-guided discretization dramatically outperform fine-grained quantile binning in uncovering actionable, trigger-linked rules. Benchmarking Apriori and FP-Growth verified 100% identical frequent itemsets while revealing how vectorized Apriori outperforms pure-Python FP-Growth on compact, dense matrices.</p>
-<p><strong>Practical Implications:</strong> Schools, therapy centres, and families can immediately apply four evidence-based practices: (1) deploy trigger-matched kits (noise-cancelling headphones for auditory overload; visual schedules for routine/schedule changes); (2) add acoustic and scheduling buffers during transitions on routine-change days; (3) train staff to replace default verbal reassurance with low-verbal sensory accommodations for minimally verbal, anxious, or sound-overwhelmed individuals; and (4) proactively check on touch-sensitive individuals in crowded spaces and allow unhurried (&gt;30 min) recovery following quieter shutdowns.</p>
-<p><strong>Limitations and Future Work:</strong> Because the dataset is synthetic and logs each episode independently, it does not capture within-day temporal escalation chains or individual-specific random effects across repeated episodes. Future work should: (1) apply <strong>Sequential Pattern Mining (e.g., PrefixSpan)</strong> across chronological <code>Date</code> and <code>Person_ID</code> histories to detect multi-episode fatigue accumulation; (2) evaluate <strong>Class Association Rules (CBA)</strong> and person-stratified cross-validation to test generalizability to unseen individuals; (3) incorporate <strong>multi-level / cross-level ARM</strong> with dynamic support thresholds so rare high-severity leaf triggers (e.g., <code>Fire alarm</code>) can be mined alongside broader categories; and (4) fuse contextual episode logs with non-intrusive wearable arousal indicators to enable proactive early support.</p>
+<p>Association rule mining on 2,400 cleaned synthetic episodes from 160 individuals highlighted links between trigger and support combinations, co-occurring environmental stressors and recovery patterns. The hierarchy-based encoding surfaced 131 trigger-linked actionable rules at 2.5% support, compared with 1 under the fine-grained encoding. Apriori and FP-Growth produced the same frequent itemsets and supports in all ten benchmark combinations.</p>
+<p><strong>Practical implications.</strong> The patterns suggest questions that support staff could investigate in their own settings, including whether trigger-matched supports are associated with settling and which transitions or crowded settings warrant closer observation.</p>
+<p><strong>Limitations and future work.</strong> The logs are synthetic and include repeat episodes from the same individuals. Episode severity can affect strategy selection, and some recovery durations and ratings were imputed using outcome. Confidence and lift describe associations in the analyzed sample. Future work could use person-stratified validation, compare more rules on observed records and evaluate how results change when each preprocessing choice is varied separately.</p>
 
 <!-- ==================== 9. REFERENCES ==================== -->
 <h1 class="sec">8. References</h1>
 <div class="apa-ref">
-  <p>Akter, T., Tasnim, F., Hassan, S., Ali, M. H., &amp; Uddin, M. S. (2026). Association rule mining to detect significant factors of autism spectrum disorder at early stage. <em>Pertanika Journal of Science &amp; Technology</em>.</p>
+  <p>Akter, T., Tasnim, F., Hassan, S., Ali, M. H., &amp; Uddin, M. S. (2026). Association rule mining to detect significant factors of autism spectrum disorder at early stage. <em>Pertanika Journal of Science &amp; Technology, 34</em>(2), 695–720. https://doi.org/10.47836/pjst.34.2.05</p>
   <p>Goodwin, M. S., Mazefsky, C., Ioannidis, S., Erdogmus, D., &amp; Siegel, M. (2019). Predicting aggression to others in youth with autism using a wearable biosensor. <em>Autism Research</em>, 12(8), 1286–1296. https://doi.org/10.1002/aur.2151</p>
   <p>Lane, A. E., Molloy, C. A., &amp; Bishop, S. L. (2014). Classification of children with autism spectrum disorder by sensory subtype: A case for sensory-based phenotypes. <em>Autism Research</em>, 7(3), 322–333. https://doi.org/10.1002/aur.1368</p>
   <p>Thabtah, F. (2019). Machine learning in autistic spectrum disorder behavioral research: A review and ways forward. <em>Informatics for Health and Social Care</em>, 44(3), 278–297. https://doi.org/10.1080/17538157.2017.1399132</p>
@@ -539,7 +542,7 @@
 <!-- ==================== 10. GROUP CONTRIBUTION DECLARATION (LAST PAGE) ==================== -->
 <div class="page-break"></div>
 <h1 class="sec">9. Group Contribution Declaration</h1>
-<p>In accordance with the CDS6314 Data Mining Assignment guidelines, we declare below the genuine breakdown of tasks and contribution percentages for each group member. Both members have reviewed, understood, and verified the complete data mining pipeline, code, and report.</p>
+<p>In accordance with the CDS6314 Data Mining Assignment guidelines, we declare below the genuine breakdown of tasks and contribution percentages for each group member. The table records the members’ declared shares for each major task.</p>
 
 <table class="data-table">
   <thead>
